@@ -219,7 +219,8 @@ final class GradleScript {
 
     private static String projectPath(String value) {
         String path = value.startsWith(":") ? value : ":" + value;
-        if (path.length() > 512 || !PROJECT_PATH.matcher(path).matches()) {
+        if (path.length() > 512 || !PROJECT_PATH.matcher(path).matches()
+                || path.chars().filter(character -> character == ':').count() > 16) {
             return null;
         }
         for (String part : path.split(":")) {

@@ -14,6 +14,7 @@ import java.util.UUID;
 import java.util.stream.Stream;
 
 import io.github.ondrakodat.codevisualiser.CodeVisualiserApplication;
+import io.github.ondrakodat.codevisualiser.dependency.DependencyAnalysis;
 import io.github.ondrakodat.codevisualiser.repository.RepositoryImporter;
 import io.github.ondrakodat.codevisualiser.repository.RepositoryMetadata;
 import io.github.ondrakodat.codevisualiser.repository.RepositorySnapshot;
@@ -213,7 +214,8 @@ class ProjectApiIT {
         RepositorySnapshot valid = snapshotFixture();
         var duplicate = valid.javaSource().files().getFirst();
         var invalid = new RepositorySnapshot(valid.metadata(),
-                new JavaSourceAnalysis(new JavaSourceAnalysis.Summary(2, 2, 0, 0, true), List.of(duplicate, duplicate)));
+                new JavaSourceAnalysis(new JavaSourceAnalysis.Summary(2, 2, 0, 0, true), List.of(duplicate, duplicate)),
+                valid.dependencies());
         assertThrows(DataIntegrityViolationException.class, () -> runs.succeed(queued.id(), invalid));
         assertEquals(AnalysisRun.Status.RUNNING, runs.find(project.id(), queued.id()).orElseThrow().status());
         assertTrue(javaSources.find(queued.id(), 0, 1).isEmpty());
@@ -260,7 +262,7 @@ class ProjectApiIT {
                 "package example; class A {}".getBytes(StandardCharsets.UTF_8)).file();
         runs.succeed(runId, new RepositorySnapshot(first.metadata(),
                 new JavaSourceAnalysis(new JavaSourceAnalysis.Summary(3, 2, 0, 1, false),
-                        List.of(first.javaSource().files().getFirst(), differentFile))));
+                        List.of(first.javaSource().files().getFirst(), differentFile)), first.dependencies()));
 
         HttpResponse<String> initial = get(location + "/java?size=1");
         assertEquals(200, initial.statusCode());
@@ -344,7 +346,9 @@ class ProjectApiIT {
                 "package example; class Example { void greet() { print(); } }".getBytes(StandardCharsets.UTF_8));
         var javaSource = new JavaSourceAnalysis(new JavaSourceAnalysis.Summary(1, 1, 0, 0, true),
                 List.of(source.file()));
-        return new RepositorySnapshot(metadata, javaSource);
+        var dependencies = new DependencyAnalysis(new DependencyAnalysis.Coverage(0, 0, 0, 0, false),
+                List.of(), List.of(), List.of(), List.of());
+        return new RepositorySnapshot(metadata, javaSource, dependencies);
     }
 
     private static HttpRequest registration(String url) {

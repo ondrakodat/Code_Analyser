@@ -34,10 +34,16 @@ class RepositoryScannerTest {
             byte[] javaSource = "package fixture; class Main { void run() { task(); } }"
                     .getBytes(StandardCharsets.UTF_8);
             ObjectId sourceBlob = objects.insert(Constants.OBJ_BLOB, javaSource);
+            byte[] pom = """
+                    <project><groupId>fixture</groupId><artifactId>app</artifactId><version>1.0</version>
+                      <dependencies><dependency><groupId>fixture</groupId><artifactId>library</artifactId>
+                        <version>2.0</version></dependency></dependencies></project>
+                    """.getBytes(StandardCharsets.UTF_8);
+            ObjectId pomBlob = objects.insert(Constants.OBJ_BLOB, pom);
             TreeFormatter module = new TreeFormatter();
             module.append("Main.java", FileMode.REGULAR_FILE, sourceBlob);
             module.append("dev.sh", FileMode.EXECUTABLE_FILE, blob);
-            module.append("pom.xml", FileMode.REGULAR_FILE, blob);
+            module.append("pom.xml", FileMode.REGULAR_FILE, pomBlob);
 
             TreeFormatter root = new TreeFormatter();
             root.append("Dockerfile.dev", FileMode.REGULAR_FILE, blob);
@@ -55,7 +61,7 @@ class RepositoryScannerTest {
             assertEquals(commit.name(), metadata.commitId());
             assertEquals("main", metadata.defaultBranch());
             assertEquals(8, metadata.fileCount());
-            assertEquals(7L * data.length + javaSource.length, metadata.totalFileBytes());
+            assertEquals(6L * data.length + javaSource.length + pom.length, metadata.totalFileBytes());
             assertEquals(Map.of(Language.JAVA, 1, Language.SHELL, 1), metadata.languages());
             assertEquals(Map.of(ProjectFileKind.MAVEN, 1, ProjectFileKind.GRADLE_BUILD, 1,
                     ProjectFileKind.GRADLE_SETTINGS, 1, ProjectFileKind.NPM, 1, ProjectFileKind.DOCKERFILE, 1,
@@ -68,6 +74,9 @@ class RepositoryScannerTest {
             assertEquals("app/Main.java", file.path());
             assertEquals("fixture", file.packageName());
             assertEquals("task", file.calls().getFirst().name());
+            assertEquals(3, snapshot.dependencies().coverage().parsedManifests());
+            assertEquals("maven:app/pom.xml", snapshot.dependencies().dependencies().getFirst().fromModuleId());
+            assertEquals("2.0", snapshot.dependencies().dependencies().getFirst().version());
         }
     }
 

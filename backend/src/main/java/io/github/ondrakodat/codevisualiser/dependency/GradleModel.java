@@ -34,12 +34,22 @@ final class GradleModel {
     List<BuildModule> modules() {
         List<BuildModule> modules = new ArrayList<>();
         Set<String> usedBuilds = new HashSet<>();
-        settings.forEach((root, manifest) -> describeBuild(root, manifest, usedBuilds, modules));
-        builds.forEach((directory, build) -> {
+        for (var entry : settings.entrySet()) {
+            if (modules.size() > DependencyGraph.MAX_MODULES) {
+                break;
+            }
+            describeBuild(entry.getKey(), entry.getValue(), usedBuilds, modules);
+        }
+        for (var entry : builds.entrySet()) {
+            if (modules.size() > DependencyGraph.MAX_MODULES) {
+                break;
+            }
+            String directory = entry.getKey();
+            GradleScript.Build build = entry.getValue();
             if (!usedBuilds.contains(directory)) {
                 modules.add(module(directory, ":", directory, rootName(directory), build.path(), build, List.of()));
             }
-        });
+        }
         return modules;
     }
 
@@ -64,6 +74,9 @@ final class GradleModel {
             }
         }
         for (String path : paths) {
+            if (modules.size() > DependencyGraph.MAX_MODULES) {
+                break;
+            }
             String directory = directories.get(path);
             GradleScript.Build build = builds.get(directory);
             if (build != null) {

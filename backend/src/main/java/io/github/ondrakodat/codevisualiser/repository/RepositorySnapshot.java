@@ -1,6 +1,8 @@
 package io.github.ondrakodat.codevisualiser.repository;
 
+import io.github.ondrakodat.codevisualiser.dependency.DependencyAnalysis;
 import io.github.ondrakodat.codevisualiser.source.JavaSourceAnalysis;
 
-public record RepositorySnapshot(RepositoryMetadata metadata, JavaSourceAnalysis javaSource) {
+public record RepositorySnapshot(RepositoryMetadata metadata, JavaSourceAnalysis javaSource,
+                                 DependencyAnalysis dependencies) {
 }

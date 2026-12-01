@@ -9,6 +9,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.regex.Pattern;
 
+import io.github.ondrakodat.codevisualiser.dependency.DependencySnapshotAnalyzer;
 import io.github.ondrakodat.codevisualiser.repository.RepositoryMetadata.Language;
 import io.github.ondrakodat.codevisualiser.repository.RepositoryMetadata.ProjectFile;
 import io.github.ondrakodat.codevisualiser.repository.RepositoryMetadata.ProjectFileKind;
@@ -60,6 +61,7 @@ final class RepositoryScanner {
         Map<ProjectFileKind, Integer> projectFileCounts = new EnumMap<>(ProjectFileKind.class);
         List<ProjectFile> projectFiles = new ArrayList<>();
         JavaSnapshotAnalyzer javaSource = new JavaSnapshotAnalyzer();
+        DependencySnapshotAnalyzer dependencies = new DependencySnapshotAnalyzer();
         try (RevWalk revisions = new RevWalk(repository);
              TreeWalk tree = new TreeWalk(repository);
              ObjectReader objects = repository.newObjectReader()) {
@@ -89,13 +91,19 @@ final class RepositoryScanner {
                     javaSource.visit(safeDisplayPath(path) ? path : null, blobSize, () -> objects
                             .open(objectId, Constants.OBJ_BLOB).getCachedBytes(JavaSourceAnalyzer.MAX_FILE_BYTES));
                 }
+                if (DependencySnapshotAnalyzer.supports(path)) {
+                    dependencies.visit(safeDisplayPath(path) ? path : null, blobSize, () -> objects
+                            .open(objectId, Constants.OBJ_BLOB).getCachedBytes(DependencySnapshotAnalyzer.MAX_MANIFEST_BYTES));
+                }
             }
         }
         budget.requireTime();
         int classifiedFiles = projectFileCounts.values().stream().mapToInt(Integer::intValue).sum();
         var metadata = new RepositoryMetadata(commit.name(), defaultBranch, files, bytes, languages, projectFileCounts,
                 projectFiles, classifiedFiles > projectFiles.size());
-        return new RepositorySnapshot(metadata, javaSource.finish());
+        var graph = dependencies.finish();
+        budget.requireTime();
+        return new RepositorySnapshot(metadata, javaSource.finish(), graph);
     }
 
     private static Language classify(String path, Map<Language, Integer> languages,
