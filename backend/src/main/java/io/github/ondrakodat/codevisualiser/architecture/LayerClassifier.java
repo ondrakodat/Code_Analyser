@@ -3,6 +3,7 @@ package io.github.ondrakodat.codevisualiser.architecture;
 import java.util.Map;
 import java.util.Set;
 
+import io.github.ondrakodat.codevisualiser.architecture.ArchitectureAnalysis.EvidenceKind;
 import io.github.ondrakodat.codevisualiser.source.JavaSourceFile;
 import io.github.ondrakodat.codevisualiser.source.JavaSourceFile.JavaType;
 import io.github.ondrakodat.codevisualiser.source.JavaSourceFile.TypeKind;
@@ -55,7 +56,7 @@ final class LayerClassifier {
         for (String annotation : type.annotations()) {
             String qualified = JavaNames.resolve(annotation, file, STEREOTYPES.keySet());
             if (qualified != null) {
-                var match = new Evidence(STEREOTYPES.get(qualified), Kind.SPRING_OR_JPA_ANNOTATION, qualified);
+                var match = new Evidence(STEREOTYPES.get(qualified), EvidenceKind.SPRING_OR_JPA_ANNOTATION, qualified);
                 if (match.layer() != COMPONENT) {
                     return match;
                 }
@@ -68,7 +69,7 @@ final class LayerClassifier {
                 String name = generic < 0 ? declared : declared.substring(0, generic);
                 String qualified = JavaNames.resolve(name, file, SPRING_DATA_BASES);
                 if (qualified != null) {
-                    return new Evidence(REPOSITORY, Kind.SPRING_DATA_SUPERTYPE, qualified);
+                    return new Evidence(REPOSITORY, EvidenceKind.SPRING_DATA_SUPERTYPE, qualified);
                 }
             }
         }
@@ -79,14 +80,12 @@ final class LayerClassifier {
         for (int i = segments.length - 1; i >= 0; i--) {
             ArchitectureLayer layer = CONVENTIONS.get(segments[i]);
             if (layer != null) {
-                return new Evidence(layer, Kind.PACKAGE_CONVENTION, segments[i]);
+                return new Evidence(layer, EvidenceKind.PACKAGE_CONVENTION, segments[i]);
             }
         }
-        return new Evidence(OTHER, Kind.UNCLASSIFIED, null);
+        return new Evidence(OTHER, EvidenceKind.UNCLASSIFIED, null);
     }
 
-    record Evidence(ArchitectureLayer layer, Kind kind, String detail) {
+    record Evidence(ArchitectureLayer layer, EvidenceKind kind, String detail) {
     }
-
-    enum Kind { SPRING_OR_JPA_ANNOTATION, SPRING_DATA_SUPERTYPE, PACKAGE_CONVENTION, UNCLASSIFIED }
 }

@@ -629,8 +629,8 @@ Do not implement every module in one step.
 - [x] Identify repositories.
 - [x] Detect REST endpoints.
 - [x] Identify entities.
-- [ ] Generate architecture model.
-- [ ] Implement architectural quality checks.
+- [x] Generate architecture model.
+- [x] Implement architectural quality checks.
 
 ### PHASE 6 – Visualization
 

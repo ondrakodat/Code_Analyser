@@ -22,6 +22,7 @@ import com.github.javaparser.ast.expr.NormalAnnotationExpr;
 import com.github.javaparser.ast.expr.SingleMemberAnnotationExpr;
 import com.github.javaparser.ast.expr.StringLiteralExpr;
 import com.github.javaparser.ast.nodeTypes.NodeWithAnnotations;
+import io.github.ondrakodat.codevisualiser.architecture.ArchitectureAnalysis.EvidenceKind;
 import io.github.ondrakodat.codevisualiser.architecture.HttpEndpoint.Kind;
 import io.github.ondrakodat.codevisualiser.architecture.HttpEndpoint.Method;
 import io.github.ondrakodat.codevisualiser.source.JavaSourceFile;
@@ -65,7 +66,7 @@ public final class SpringMappings {
             }
             LayerClassifier.Evidence layer = LayerClassifier.classify(file, type);
             if (layer.layer() != ArchitectureLayer.CONTROLLER
-                    || layer.kind() != LayerClassifier.Kind.SPRING_OR_JPA_ANNOTATION) {
+                    || layer.kind() != EvidenceKind.SPRING_OR_JPA_ANNOTATION) {
                 continue;
             }
             Mapping primary = mapping(file, declaration);

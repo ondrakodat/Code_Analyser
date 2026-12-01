@@ -2,6 +2,7 @@ package io.github.ondrakodat.codevisualiser.architecture;
 
 import java.nio.charset.StandardCharsets;
 
+import io.github.ondrakodat.codevisualiser.architecture.ArchitectureAnalysis.EvidenceKind;
 import io.github.ondrakodat.codevisualiser.source.JavaSourceAnalyzer;
 import io.github.ondrakodat.codevisualiser.source.JavaSourceFile;
 import org.junit.jupiter.api.Test;
@@ -39,7 +40,7 @@ class LayerClassifierTest {
         assertEquals(SERVICE, evidence(file, "Business").layer());
         assertEquals(REPOSITORY, evidence(file, "Store").layer());
         assertEquals(REPOSITORY, evidence(file, "Owners").layer());
-        assertEquals(LayerClassifier.Kind.SPRING_DATA_SUPERTYPE, evidence(file, "Owners").kind());
+        assertEquals(EvidenceKind.SPRING_DATA_SUPERTYPE, evidence(file, "Owners").kind());
         assertEquals(ENTITY, evidence(file, "Owner").layer());
         assertEquals(PERSISTENCE_MODEL, evidence(file, "Base").layer());
         assertEquals(PERSISTENCE_MODEL, evidence(file, "Address").layer());
@@ -66,7 +67,7 @@ class LayerClassifierTest {
         var conventional = source("package fixture.service.orders; class OrderMapper {}");
         var hint = evidence(conventional, "OrderMapper");
         assertEquals(SERVICE, hint.layer());
-        assertEquals(LayerClassifier.Kind.PACKAGE_CONVENTION, hint.kind());
+        assertEquals(EvidenceKind.PACKAGE_CONVENTION, hint.kind());
     }
 
     private static JavaSourceFile source(String text) {
