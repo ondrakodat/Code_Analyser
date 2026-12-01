@@ -583,7 +583,7 @@ Do not implement every module in one step.
 
 - [x] Create Spring Boot backend.
 - [x] Configure Maven.
-- [ ] Configure PostgreSQL.
+- [x] Configure PostgreSQL.
 - [ ] Implement basic project management.
 - [ ] Create REST API.
 - [ ] Add automated tests.

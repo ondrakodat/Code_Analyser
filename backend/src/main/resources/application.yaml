@@ -1,3 +1,14 @@
 spring:
   application:
     name: code-visualiser
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/code_visualiser}
+    username: ${DB_USER:code_visualiser}
+    password: ${DB_PASSWORD:}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+
+server:
+  address: ${SERVER_ADDRESS:127.0.0.1}
