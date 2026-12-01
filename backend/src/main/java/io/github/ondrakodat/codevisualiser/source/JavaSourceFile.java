@@ -3,7 +3,7 @@ package io.github.ondrakodat.codevisualiser.source;
 import java.util.List;
 
 public record JavaSourceFile(String path, String packageName, List<ImportReference> imports,
-                             List<JavaType> types) {
+                             List<JavaType> types, List<CallSite> calls) {
 
     public record Position(int line, int column) {
     }
@@ -21,6 +21,10 @@ public record JavaSourceFile(String path, String packageName, List<ImportReferen
 
     public record Callable(CallableKind kind, String name, List<String> parameterTypes, String returnType,
                            Position position, List<String> annotations) {
+    }
+
+    public record CallSite(String name, int argumentCount, String receiverHint, Position position,
+                           Position enclosingCallable, boolean insideLambda) {
     }
 
     public enum TypeKind { CLASS, INTERFACE, ENUM, RECORD, ANNOTATION }

@@ -7,6 +7,9 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
 import java.util.List;
+import java.util.Objects;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 import com.github.javaparser.JavaParser;
 import com.github.javaparser.ParseResult;
@@ -20,11 +23,20 @@ import com.github.javaparser.ast.body.ClassOrInterfaceDeclaration;
 import com.github.javaparser.ast.body.CompactConstructorDeclaration;
 import com.github.javaparser.ast.body.ConstructorDeclaration;
 import com.github.javaparser.ast.body.EnumDeclaration;
+import com.github.javaparser.ast.body.EnumConstantDeclaration;
 import com.github.javaparser.ast.body.FieldDeclaration;
+import com.github.javaparser.ast.body.InitializerDeclaration;
 import com.github.javaparser.ast.body.MethodDeclaration;
 import com.github.javaparser.ast.body.Parameter;
 import com.github.javaparser.ast.body.RecordDeclaration;
 import com.github.javaparser.ast.body.TypeDeclaration;
+import com.github.javaparser.ast.expr.Expression;
+import com.github.javaparser.ast.expr.FieldAccessExpr;
+import com.github.javaparser.ast.expr.LambdaExpr;
+import com.github.javaparser.ast.expr.MethodCallExpr;
+import com.github.javaparser.ast.expr.NameExpr;
+import com.github.javaparser.ast.expr.SuperExpr;
+import com.github.javaparser.ast.expr.ThisExpr;
 import com.github.javaparser.ast.nodeTypes.NodeWithAnnotations;
 import com.github.javaparser.ast.nodeTypes.NodeWithExtends;
 import com.github.javaparser.ast.nodeTypes.NodeWithImplements;
@@ -36,6 +48,7 @@ import com.github.javaparser.ast.type.WildcardType;
 
 import io.github.ondrakodat.codevisualiser.source.JavaSourceFile.Callable;
 import io.github.ondrakodat.codevisualiser.source.JavaSourceFile.CallableKind;
+import io.github.ondrakodat.codevisualiser.source.JavaSourceFile.CallSite;
 import io.github.ondrakodat.codevisualiser.source.JavaSourceFile.Field;
 import io.github.ondrakodat.codevisualiser.source.JavaSourceFile.FieldKind;
 import io.github.ondrakodat.codevisualiser.source.JavaSourceFile.ImportReference;
@@ -47,6 +60,7 @@ public final class JavaSourceAnalyzer {
 
     public static final int MAX_FILE_BYTES = 128 * 1024;
     private static final int MAX_AST_NODES = 30_000;
+    private static final int MAX_RECORDED_ELEMENTS = 2_000;
     private static final int MAX_SYMBOL_LENGTH = 256;
 
     private final JavaParser parser = new JavaParser(new ParserConfiguration()
@@ -68,7 +82,11 @@ public final class JavaSourceAnalyzer {
             if (unit.stream().limit(MAX_AST_NODES + 1L).count() > MAX_AST_NODES) {
                 return new Result(Status.LIMIT_EXCEEDED, null);
             }
-            return new Result(Status.PARSED, describe(path, unit));
+            JavaSourceFile file = describe(path, unit);
+            int elements = file.imports().size() + file.types().size() + file.calls().size()
+                    + file.types().stream().mapToInt(type -> type.fields().size() + type.callables().size()).sum();
+            return elements > MAX_RECORDED_ELEMENTS
+                    ? new Result(Status.LIMIT_EXCEEDED, null) : new Result(Status.PARSED, file);
         } catch (CharacterCodingException exception) {
             return new Result(Status.INVALID_SOURCE, null);
         } catch (SymbolTooLongException | StackOverflowError exception) {
@@ -87,7 +105,44 @@ public final class JavaSourceAnalyzer {
         for (TypeDeclaration<?> declaration : unit.findAll(TypeDeclaration.class)) {
             types.add(describeType(declaration, packageName));
         }
-        return new JavaSourceFile(path, packageName, imports, List.copyOf(types));
+        Set<Position> callables = types.stream().flatMap(type -> type.callables().stream())
+                .map(Callable::position).filter(Objects::nonNull).collect(Collectors.toSet());
+        List<CallSite> calls = unit.findAll(MethodCallExpr.class).stream().map(call -> callSite(call, callables)).toList();
+        return new JavaSourceFile(path, packageName, imports, List.copyOf(types), calls);
+    }
+
+    private static CallSite callSite(MethodCallExpr call, Set<Position> exportedCallables) {
+        Position caller = null;
+        boolean insideLambda = false;
+        for (Node node = call.getParentNode().orElse(null); node != null; node = node.getParentNode().orElse(null)) {
+            if (node instanceof LambdaExpr) {
+                insideLambda = true;
+            } else if (node instanceof MethodDeclaration || node instanceof ConstructorDeclaration
+                    || node instanceof CompactConstructorDeclaration || node instanceof AnnotationMemberDeclaration) {
+                Position candidate = position(node);
+                if (candidate != null && exportedCallables.contains(candidate)) {
+                    caller = candidate;
+                }
+                break;
+            } else if (node instanceof TypeDeclaration<?> || node instanceof InitializerDeclaration
+                    || node instanceof FieldDeclaration || node instanceof EnumConstantDeclaration) {
+                break;
+            }
+        }
+        return new CallSite(symbol(call.getNameAsString()), call.getArguments().size(),
+                call.getScope().map(JavaSourceAnalyzer::receiverHint).orElse(null),
+                position(call.getName()), caller, insideLambda);
+    }
+
+    private static String receiverHint(Expression receiver) {
+        return switch (receiver) {
+            case NameExpr name -> symbol(name.getNameAsString());
+            case ThisExpr ignored -> "this";
+            case SuperExpr ignored -> "super";
+            case FieldAccessExpr field when field.getScope() instanceof ThisExpr ->
+                    symbol("this." + field.getNameAsString());
+            default -> null;
+        };
     }
 
     private static JavaType describeType(TypeDeclaration<?> declaration, String packageName) {

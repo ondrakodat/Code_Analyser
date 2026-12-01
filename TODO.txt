@@ -609,7 +609,7 @@ Do not implement every module in one step.
 - [x] Extract inheritance.
 - [x] Extract interface implementations.
 - [x] Extract imports.
-- [ ] Extract method calls.
+- [x] Extract method calls.
 - [ ] Persist analysis results.
 
 ### PHASE 4 – Dependency Analysis

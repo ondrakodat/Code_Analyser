@@ -105,6 +105,52 @@ class JavaSourceAnalyzerTest {
         assertEquals(LIMIT_EXCEEDED, analyze("class " + "x".repeat(257) + " {}").status());
     }
 
+    @Test
+    void extractsCallSitesWithLexicalOwnershipAndSafeReceiverHints() {
+        JavaSourceFile file = parsed("""
+                class Caller {
+                    String field = "literal-value".trim();
+                    Caller() { this.setup(start()); }
+                    void invoke() {
+                        this.service.submit("secret-value", 1);
+                        var reference = service::save;
+                        Runnable callback = () -> delayed();
+                        create().finish();
+                        new Runnable() { public void run() { anonymous(); } };
+                        class Local { void invoke() { nested(); } }
+                    }
+                }
+                """);
+        var caller = type(file, "Caller");
+        var constructor = caller.callables().getFirst();
+        var invoke = caller.callables().getLast();
+        var setup = call(file, "setup");
+        assertEquals("this", setup.receiverHint());
+        assertEquals(constructor.position(), setup.enclosingCallable());
+        assertEquals(1, setup.argumentCount());
+
+        var submit = call(file, "submit");
+        assertEquals("this.service", submit.receiverHint());
+        assertEquals(invoke.position(), submit.enclosingCallable());
+        assertEquals(2, submit.argumentCount());
+        assertEquals(5, submit.position().line());
+        assertNull(call(file, "finish").receiverHint());
+        assertNull(call(file, "trim").receiverHint());
+        assertNull(call(file, "trim").enclosingCallable());
+        assertNull(call(file, "anonymous").enclosingCallable());
+        assertEquals(type(file, "Local").callables().getFirst().position(), call(file, "nested").enclosingCallable());
+        assertTrue(call(file, "delayed").insideLambda());
+        assertEquals(invoke.position(), call(file, "delayed").enclosingCallable());
+        assertFalse(file.calls().stream().anyMatch(call -> call.name().equals("save")));
+        assertFalse(file.toString().contains("secret-value"));
+        assertFalse(file.toString().contains("literal-value"));
+    }
+
+    @Test
+    void limitsTheNumberOfExportedCallSites() {
+        assertEquals(LIMIT_EXCEEDED, analyze("class Huge { void call() { " + "ping();".repeat(2_001) + " } }").status());
+    }
+
     private JavaSourceFile parsed(String source) {
         JavaSourceAnalyzer.Result result = analyze(source);
         assertEquals(PARSED, result.status());
@@ -117,5 +163,9 @@ class JavaSourceAnalyzerTest {
 
     private static JavaSourceFile.JavaType type(JavaSourceFile file, String name) {
         return file.types().stream().filter(type -> type.name().equals(name)).findFirst().orElseThrow();
+    }
+
+    private static JavaSourceFile.CallSite call(JavaSourceFile file, String name) {
+        return file.calls().stream().filter(call -> call.name().equals(name)).findFirst().orElseThrow();
     }
 }
