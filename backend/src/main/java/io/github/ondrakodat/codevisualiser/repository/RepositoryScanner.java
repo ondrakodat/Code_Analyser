@@ -103,7 +103,9 @@ final class RepositoryScanner {
                 projectFiles, classifiedFiles > projectFiles.size());
         var graph = dependencies.finish();
         budget.requireTime();
-        return new RepositorySnapshot(metadata, javaSource.finish(), graph);
+        var analyzedSource = javaSource.finish();
+        budget.requireTime();
+        return new RepositorySnapshot(metadata, analyzedSource.source(), graph, analyzedSource.architecture());
     }
 
     private static Language classify(String path, Map<Language, Integer> languages,

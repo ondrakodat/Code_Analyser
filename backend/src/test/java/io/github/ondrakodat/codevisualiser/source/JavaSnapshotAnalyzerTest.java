@@ -21,10 +21,13 @@ class JavaSnapshotAnalyzerTest {
         snapshot.visit("Oversize.java", JavaSourceAnalyzer.MAX_FILE_BYTES + 1, () -> fail("Oversize blob was read"));
         snapshot.visit(null, 20, () -> fail("A path unsuitable for export was read"));
 
-        JavaSourceAnalysis analysis = snapshot.finish();
+        var result = snapshot.finish();
+        JavaSourceAnalysis analysis = result.source();
         assertEquals(new JavaSourceAnalysis.Summary(4, 1, 1, 2, false), analysis.summary());
         assertEquals(List.of("Valid.java"), analysis.files().stream().map(JavaSourceFile::path).toList());
         assertEquals("fixture", analysis.files().getFirst().packageName());
+        assertEquals(analysis.summary(), result.architecture().coverage().source());
+        assertEquals(1, result.architecture().components().size());
     }
 
     @Test
@@ -35,12 +38,12 @@ class JavaSnapshotAnalyzerTest {
         }
         snapshot.visit("Extra.java", 10, () -> fail("A blob beyond the file budget was read"));
 
-        JavaSourceAnalysis analysis = snapshot.finish();
+        JavaSourceAnalysis analysis = snapshot.finish().source();
         assertEquals(JavaSnapshotAnalyzer.MAX_ATTEMPTED_FILES + 1, analysis.summary().discoveredFiles());
         assertEquals(JavaSnapshotAnalyzer.MAX_ATTEMPTED_FILES, analysis.summary().parsedFiles());
         assertEquals(1, analysis.summary().skippedFiles());
         assertFalse(analysis.summary().complete());
-        assertTrue(new JavaSnapshotAnalyzer().finish().summary().complete());
+        assertTrue(new JavaSnapshotAnalyzer().finish().source().summary().complete());
     }
 
     private static void visit(JavaSnapshotAnalyzer snapshot, String path, String content) throws IOException {

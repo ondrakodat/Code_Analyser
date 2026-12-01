@@ -31,8 +31,14 @@ class RepositoryScannerTest {
             repository.create(true);
             byte[] data = "data".getBytes(StandardCharsets.UTF_8);
             ObjectId blob = objects.insert(Constants.OBJ_BLOB, data);
-            byte[] javaSource = "package fixture; class Main { void run() { task(); } }"
-                    .getBytes(StandardCharsets.UTF_8);
+            byte[] javaSource = """
+                    package fixture;
+                    @org.springframework.web.bind.annotation.RestController
+                    class Main {
+                        @org.springframework.web.bind.annotation.GetMapping("/sample")
+                        void run() { task(); }
+                    }
+                    """.getBytes(StandardCharsets.UTF_8);
             ObjectId sourceBlob = objects.insert(Constants.OBJ_BLOB, javaSource);
             byte[] pom = """
                     <project><groupId>fixture</groupId><artifactId>app</artifactId><version>1.0</version>
@@ -77,6 +83,9 @@ class RepositoryScannerTest {
             assertEquals(3, snapshot.dependencies().coverage().parsedManifests());
             assertEquals("maven:app/pom.xml", snapshot.dependencies().dependencies().getFirst().fromModuleId());
             assertEquals("2.0", snapshot.dependencies().dependencies().getFirst().version());
+            assertEquals("CONTROLLER", snapshot.architecture().components().getFirst().layer().name());
+            assertEquals("/sample", snapshot.architecture().endpoints().getFirst().path());
+            assertEquals("run", snapshot.architecture().endpoints().getFirst().handlerName());
         }
     }
 

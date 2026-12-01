@@ -14,6 +14,7 @@ import java.util.UUID;
 import java.util.stream.Stream;
 
 import io.github.ondrakodat.codevisualiser.CodeVisualiserApplication;
+import io.github.ondrakodat.codevisualiser.architecture.ArchitectureAnalyzer;
 import io.github.ondrakodat.codevisualiser.dependency.DependencyAnalysis;
 import io.github.ondrakodat.codevisualiser.repository.RepositoryImporter;
 import io.github.ondrakodat.codevisualiser.repository.RepositoryMetadata;
@@ -216,12 +217,12 @@ class ProjectApiIT {
         var duplicate = valid.javaSource().files().getFirst();
         var invalid = new RepositorySnapshot(valid.metadata(),
                 new JavaSourceAnalysis(new JavaSourceAnalysis.Summary(2, 2, 0, 0, true), List.of(duplicate, duplicate)),
-                valid.dependencies());
+                valid.dependencies(), valid.architecture());
         assertThrows(DataIntegrityViolationException.class, () -> runs.succeed(queued.id(), invalid));
         assertEquals(AnalysisRun.Status.RUNNING, runs.find(project.id(), queued.id()).orElseThrow().status());
         assertTrue(javaSources.find(queued.id(), 0, 1).isEmpty());
 
-        var noGraph = new RepositorySnapshot(valid.metadata(), valid.javaSource(), null);
+        var noGraph = new RepositorySnapshot(valid.metadata(), valid.javaSource(), null, valid.architecture());
         assertThrows(DataIntegrityViolationException.class, () -> runs.succeed(queued.id(), noGraph));
         assertEquals(AnalysisRun.Status.RUNNING, runs.find(project.id(), queued.id()).orElseThrow().status());
         assertTrue(javaSources.find(queued.id(), 0, 1).isEmpty());
@@ -269,7 +270,8 @@ class ProjectApiIT {
                 "package example; class A {}".getBytes(StandardCharsets.UTF_8)).file();
         runs.succeed(runId, new RepositorySnapshot(first.metadata(),
                 new JavaSourceAnalysis(new JavaSourceAnalysis.Summary(3, 2, 0, 1, false),
-                        List.of(first.javaSource().files().getFirst(), differentFile)), first.dependencies()));
+                        List.of(first.javaSource().files().getFirst(), differentFile)), first.dependencies(),
+                first.architecture()));
 
         HttpResponse<String> initial = get(location + "/java?size=1");
         assertEquals(200, initial.statusCode());
@@ -329,7 +331,8 @@ class ProjectApiIT {
                 "fixture", "a", "1.0", DependencyAnalysis.VersionSource.DECLARED, "compile", null, false, "jar", null);
         var graph = new DependencyAnalysis(new DependencyAnalysis.Coverage(2, 2, 0, 0, false),
                 List.of(from, to), List.of(forward, backward), List.of(), List.of(List.of(from.id(), to.id())));
-        runs.succeed(runId, new RepositorySnapshot(snapshot.metadata(), snapshot.javaSource(), graph));
+        runs.succeed(runId, new RepositorySnapshot(snapshot.metadata(), snapshot.javaSource(), graph,
+                snapshot.architecture()));
 
         HttpResponse<String> response = get(location + "/dependencies");
         assertEquals(200, response.statusCode());
@@ -391,7 +394,8 @@ class ProjectApiIT {
                 List.of(source.file()));
         var dependencies = new DependencyAnalysis(new DependencyAnalysis.Coverage(0, 0, 0, 0, false),
                 List.of(), List.of(), List.of(), List.of());
-        return new RepositorySnapshot(metadata, javaSource, dependencies);
+        return new RepositorySnapshot(metadata, javaSource, dependencies,
+                ArchitectureAnalyzer.analyze(javaSource, source.springMappings().endpoints(), false));
     }
 
     private static HttpRequest registration(String url) {
