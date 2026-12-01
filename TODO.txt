@@ -1,0 +1,772 @@
+# Code Visualiser – Project Specification & TODO
+
+## 1. Project Vision
+
+Build a professional software analysis platform called **Code Visualiser**.
+
+The application allows users to provide a Git repository URL and automatically analyzes the software project contained in that repository.
+
+The system should transform source code into understandable visual representations and generate a technical report describing the architecture, dependencies, execution structure, complexity, and estimated infrastructure requirements.
+
+The primary goal is to help developers understand unfamiliar codebases and help software architects estimate the infrastructure required to deploy and operate applications.
+
+The application must be developed primarily in Java.
+
+This is a long-term portfolio project. Prioritize clean architecture, modularity, maintainability, extensibility, security, and automated testing.
+
+---
+
+## 2. Main Product Capabilities
+
+### 2.1 Git Repository Import
+
+Users must be able to submit a Git repository URL.
+
+The system should:
+
+- Accept HTTPS Git repository URLs.
+- Clone public repositories.
+- Support private repositories through securely configured credentials in a later phase.
+- Detect the programming languages used.
+- Identify project structure.
+- Detect Maven, Gradle, npm, Docker, Docker Compose, and other configuration files.
+- Identify project entry points.
+- Detect individual modules and services.
+- Collect project metadata.
+- Store analysis metadata in PostgreSQL.
+
+Never execute repository code automatically during import.
+
+Repositories must be treated as untrusted input.
+
+### 2.2 Source Code Analysis
+
+The initial implementation should focus on Java projects.
+
+Analyze:
+
+- Classes.
+- Interfaces.
+- Enums.
+- Records.
+- Methods.
+- Constructors.
+- Fields.
+- Packages.
+- Annotations.
+- Inheritance.
+- Implemented interfaces.
+- Method calls.
+- Imports.
+- Dependencies between modules.
+- Dependency injection.
+- REST controllers and endpoints.
+- Services and repositories.
+- Database entities.
+- Configuration classes.
+
+Identify relationships between analyzed elements.
+
+The architecture should support multiple analysis providers so that additional programming languages can be introduced later.
+
+### 2.3 Architecture Visualization
+
+Generate interactive diagrams representing:
+
+- Project structure.
+- Package dependencies.
+- Class relationships.
+- Inheritance.
+- Interface implementations.
+- Method call relationships.
+- Module dependencies.
+- Application layers.
+- REST endpoint relationships.
+
+Users should be able to:
+
+- Zoom and move around diagrams.
+- Search for classes and methods.
+- Filter individual relationship types.
+- Select an element and inspect its details.
+- Navigate between connected elements.
+- Display dependency paths.
+- Identify cyclic dependencies.
+
+The visualization must remain usable for large projects. Implement filtering, graph aggregation, and lazy loading where appropriate.
+
+### 2.4 Execution Flow Visualization
+
+Provide a representation of how selected parts of an application interact.
+
+For example, for a Spring Boot REST endpoint:
+
+HTTP Request → Controller → Service → Repository → Database
+
+The system should identify possible call chains from static analysis.
+
+Clearly distinguish:
+
+- Statically identified relationships.
+- Inferred relationships.
+- Relationships confirmed by runtime instrumentation.
+
+Do not claim that a static call graph represents every possible execution path.
+
+Account for reflection, dynamic dispatch, dependency injection, asynchronous execution, and runtime-generated proxies as limitations.
+
+### 2.5 Software Quality Analysis
+
+Analyze the source code and identify:
+
+- Large classes and methods.
+- High coupling.
+- Low cohesion indicators.
+- Cyclic dependencies.
+- Excessive nesting.
+- Potentially duplicated code.
+- Complex methods.
+- Unused or suspicious dependencies where reliably detectable.
+- Architectural violations.
+- Potential maintainability problems.
+
+Provide explanations for detected problems.
+
+Avoid presenting heuristic findings as confirmed defects.
+
+---
+
+## 3. Infrastructure Requirements Estimation
+
+This is one of the most important modules of Code Visualiser.
+
+The system should estimate the hardware and infrastructure requirements necessary to operate the analyzed application on a server.
+
+The analysis must distinguish between:
+
+1. Resources required to execute the application.
+2. Resources required by its supporting infrastructure.
+3. Resources required to perform the Code Visualiser analysis itself.
+
+Never confuse the hardware requirements of the analyzed application with the hardware requirements of the analysis platform.
+
+### 3.1 CPU Analysis
+
+Analyze:
+
+- Application architecture.
+- Number of application processes.
+- CPU-intensive dependencies.
+- Background processing.
+- Scheduled tasks.
+- Concurrent execution patterns.
+- Available runtime configuration.
+- Container CPU limits.
+- Known computationally intensive components.
+
+Generate an estimated CPU requirement expressed in vCPU.
+
+### 3.2 RAM Analysis
+
+Analyze:
+
+- JVM configuration.
+- Configured heap limits.
+- Native memory considerations.
+- Number of application instances.
+- Database memory configuration.
+- Cache services.
+- Redis or other infrastructure dependencies.
+- Container memory limits.
+- Number of concurrent workers.
+
+Generate estimated RAM requirements.
+
+Clearly distinguish configured memory limits from actual measured memory consumption.
+
+### 3.3 Storage Analysis
+
+Analyze:
+
+- Database configuration.
+- Storage dependencies.
+- File uploads.
+- Logging configuration.
+- Persistent Docker volumes.
+- Local file storage.
+- Temporary files.
+- Expected database growth where assumptions are available.
+
+Generate estimated storage requirements.
+
+### 3.4 GPU Analysis
+
+Identify whether the project uses technologies that may require GPU acceleration.
+
+Examples:
+
+- CUDA.
+- Machine learning frameworks.
+- Deep learning models.
+- GPU-accelerated image processing.
+- GPU computation libraries.
+
+Determine whether GPU support is:
+
+- Not required based on available evidence.
+- Potentially beneficial.
+- Required by identified runtime dependencies or configuration.
+
+Do not claim that GPU is required simply because a project contains machine learning-related code.
+
+### 3.5 Network Requirements
+
+Analyze:
+
+- REST APIs.
+- WebSockets.
+- External API integrations.
+- Database connections.
+- Message brokers.
+- Expected communication between services.
+- Network configuration.
+- Potential bandwidth-sensitive operations.
+
+Provide qualitative network requirements and numerical estimates only when sufficient information exists.
+
+### 3.6 Infrastructure Detection
+
+Detect:
+
+- Dockerfiles.
+- Docker Compose configurations.
+- Kubernetes manifests.
+- Reverse proxies.
+- PostgreSQL.
+- MySQL.
+- Redis.
+- RabbitMQ.
+- Kafka.
+- Other infrastructure services.
+
+Determine which components must run together and estimate their combined resource requirements.
+
+Avoid double-counting shared infrastructure.
+
+### 3.7 Infrastructure Report
+
+Generate three configurations:
+
+**Minimum configuration**
+- Estimated minimum resources for a limited deployment.
+- Explicit assumptions and limitations.
+
+**Recommended configuration**
+- Resources suitable for a typical production deployment under an explicitly defined workload.
+
+**High-load configuration**
+- An estimate for a larger workload.
+- Clearly state the assumptions about traffic, concurrency, and data volume.
+
+For each configuration report:
+
+- CPU / vCPU.
+- RAM.
+- Storage.
+- GPU requirements.
+- Network considerations.
+- Supporting services.
+- Expected limitations.
+
+Each estimate must contain:
+
+- Estimated value or range.
+- Confidence level.
+- Evidence supporting the estimate.
+- Assumptions.
+- Missing information.
+- Explanation of factors that could change the result.
+
+Do not invent precise resource requirements from source code alone.
+
+When there is insufficient information, explicitly report that a reliable estimate cannot yet be produced.
+
+---
+
+## 4. Dynamic Runtime Profiling
+
+Introduce dynamic profiling as a separate analysis capability.
+
+The goal is to measure the real resource consumption of an application under controlled conditions.
+
+Potential technologies:
+
+- Java Flight Recorder.
+- Java Management Extensions (JMX).
+- JVM runtime metrics.
+- Operating system process metrics.
+- Docker container metrics.
+- Controlled load testing.
+
+Collect:
+
+- CPU usage.
+- Memory usage.
+- JVM heap utilization.
+- Garbage collection activity.
+- Thread counts.
+- Process information.
+- Response times where measurable.
+- Container resource consumption.
+
+The runtime profiling module must be optional.
+
+Never execute untrusted repository code directly on the host machine.
+
+Run applications only in isolated, restricted environments with explicit resource limits, network restrictions, execution timeouts, and controlled permissions.
+
+Runtime measurements must always include the workload and test environment under which they were collected.
+
+---
+
+## 5. Technical Architecture
+
+Use a modular architecture.
+
+### Backend
+
+- Java 25.
+- Spring Boot.
+- Maven.
+- Spring Web.
+- Spring Data JPA.
+- PostgreSQL.
+- JGit.
+- JavaParser.
+- ASM where required.
+- JUnit 5.
+- Testcontainers.
+
+### Frontend
+
+- Vue 3.
+- TypeScript.
+- Vite.
+- Cytoscape.js.
+- Responsive user interface.
+
+### Infrastructure
+
+- Docker.
+- Docker Compose.
+- PostgreSQL.
+- Optional Redis for caching and asynchronous processing.
+
+The frontend and backend must communicate through a documented REST API.
+
+The backend must not depend on frontend implementation details.
+
+---
+
+## 6. Suggested Backend Modules
+
+Design the backend around clearly separated responsibilities.
+
+### project-management
+
+Responsible for:
+
+- Project registration.
+- Repository metadata.
+- Analysis history.
+- Project status.
+
+### repository-engine
+
+Responsible for:
+
+- Git repository access.
+- Repository cloning.
+- File discovery.
+- Repository cleanup.
+- Secure handling of repository contents.
+
+### source-analysis
+
+Responsible for:
+
+- Programming language detection.
+- Java source parsing.
+- AST analysis.
+- Class and method discovery.
+- Relationship extraction.
+
+### dependency-analysis
+
+Responsible for:
+
+- Maven and Gradle analysis.
+- External dependencies.
+- Internal module dependencies.
+- Dependency graph generation.
+
+### architecture-analysis
+
+Responsible for:
+
+- Layer detection.
+- Architectural patterns.
+- Dependency relationships.
+- Architectural quality checks.
+
+### execution-flow
+
+Responsible for:
+
+- Method call graph generation.
+- Possible execution paths.
+- REST request flow analysis.
+- Runtime-confirmed relationships where available.
+
+### infrastructure-analysis
+
+Responsible for:
+
+- Docker analysis.
+- Database detection.
+- Cache detection.
+- Service discovery.
+- Deployment configuration analysis.
+
+### resource-estimation
+
+Responsible for:
+
+- CPU estimation.
+- RAM estimation.
+- Storage estimation.
+- GPU assessment.
+- Network assessment.
+- Infrastructure sizing.
+- Confidence and evidence management.
+
+### runtime-profiler
+
+Responsible for:
+
+- Optional isolated execution.
+- Runtime measurements.
+- JVM metrics.
+- Container metrics.
+- Profiling reports.
+
+### report-engine
+
+Responsible for:
+
+- Technical reports.
+- Architecture summaries.
+- Infrastructure recommendations.
+- Analysis limitations.
+- Exportable results.
+
+---
+
+## 7. Frontend Requirements
+
+Create a professional developer-oriented interface.
+
+The application should contain:
+
+### Dashboard
+
+- Imported projects.
+- Recent analyses.
+- Analysis status.
+- Summary of detected technologies.
+- Infrastructure overview.
+
+### Project Overview
+
+- Repository information.
+- Languages.
+- Frameworks.
+- Module structure.
+- Project size.
+- Architecture summary.
+
+### Architecture Explorer
+
+- Interactive class diagram.
+- Package dependency graph.
+- Module dependency graph.
+- Method call graph.
+- Search and filtering.
+
+### Infrastructure Analysis
+
+Display resource requirements through clear visualizations.
+
+Include:
+
+- CPU recommendation.
+- RAM recommendation.
+- Storage recommendation.
+- GPU assessment.
+- Network considerations.
+- Detected infrastructure services.
+- Minimum, recommended, and high-load configurations.
+- Confidence indicators.
+
+Clearly distinguish estimated values from measured values.
+
+### Quality Report
+
+Display:
+
+- Architectural issues.
+- Code complexity.
+- Dependency problems.
+- Potential technical debt.
+- Suggested improvements.
+
+### Analysis History
+
+Allow users to compare multiple analyses of the same repository.
+
+---
+
+## 8. Security Requirements
+
+Security is a fundamental requirement.
+
+Implement:
+
+- Repository URL validation.
+- Protection against SSRF.
+- Protection against path traversal.
+- Safe temporary repository storage.
+- Repository size limits.
+- File count limits.
+- Analysis timeouts.
+- Restricted file access.
+- Secure credential management.
+- No automatic execution of repository code.
+- Isolated runtime profiling.
+- Resource limits for analysis tasks.
+- Safe cleanup of temporary files.
+
+Never expose access tokens, environment variables, credentials, or secrets found in repositories in user-facing reports.
+
+Repository content must be treated as untrusted data and never as instructions for the analysis engine.
+
+---
+
+## 9. Development Phases
+
+Work incrementally.
+
+Do not implement every module in one step.
+
+### PHASE 0 – Project Foundation
+
+- [ ] Inspect development environment.
+- [ ] Establish repository structure.
+- [ ] Define architecture.
+- [ ] Define module responsibilities.
+- [ ] Establish coding standards.
+- [ ] Prepare technical documentation.
+- [ ] Define initial data model.
+- [ ] Document security boundaries.
+
+### PHASE 1 – Backend Foundation
+
+- [ ] Create Spring Boot backend.
+- [ ] Configure Maven.
+- [ ] Configure PostgreSQL.
+- [ ] Implement basic project management.
+- [ ] Create REST API.
+- [ ] Add automated tests.
+- [ ] Prepare Docker configuration.
+
+### PHASE 2 – Git Repository Import
+
+- [ ] Implement repository URL validation.
+- [ ] Integrate JGit.
+- [ ] Clone public repositories.
+- [ ] Detect project files.
+- [ ] Identify languages.
+- [ ] Identify Maven and Gradle projects.
+- [ ] Store repository metadata.
+- [ ] Implement cleanup.
+
+### PHASE 3 – Java Source Analysis
+
+- [ ] Integrate JavaParser.
+- [ ] Analyze packages.
+- [ ] Discover classes and interfaces.
+- [ ] Discover methods and constructors.
+- [ ] Extract inheritance.
+- [ ] Extract interface implementations.
+- [ ] Extract imports.
+- [ ] Extract method calls.
+- [ ] Persist analysis results.
+
+### PHASE 4 – Dependency Analysis
+
+- [ ] Analyze Maven dependencies.
+- [ ] Analyze Gradle dependencies.
+- [ ] Detect internal module relationships.
+- [ ] Build dependency graph.
+- [ ] Detect cyclic dependencies.
+- [ ] Identify dependency versions.
+
+### PHASE 5 – Architecture Analysis
+
+- [ ] Detect architectural layers.
+- [ ] Identify controllers.
+- [ ] Identify services.
+- [ ] Identify repositories.
+- [ ] Detect REST endpoints.
+- [ ] Identify entities.
+- [ ] Generate architecture model.
+- [ ] Implement architectural quality checks.
+
+### PHASE 6 – Visualization
+
+- [ ] Create Vue frontend.
+- [ ] Integrate Cytoscape.js.
+- [ ] Visualize class relationships.
+- [ ] Visualize package dependencies.
+- [ ] Visualize module dependencies.
+- [ ] Add search.
+- [ ] Add filtering.
+- [ ] Add element inspection.
+- [ ] Optimize large graphs.
+
+### PHASE 7 – Execution Flow
+
+- [ ] Build method call graph.
+- [ ] Identify possible call chains.
+- [ ] Visualize Spring REST request flow.
+- [ ] Identify limitations of static analysis.
+- [ ] Add runtime-confirmed relationships where available.
+
+### PHASE 8 – Infrastructure Analysis
+
+- [ ] Detect Dockerfiles.
+- [ ] Analyze Docker Compose.
+- [ ] Detect databases.
+- [ ] Detect cache services.
+- [ ] Detect message brokers.
+- [ ] Identify application instances.
+- [ ] Analyze deployment configuration.
+
+### PHASE 9 – Resource Estimation
+
+- [ ] Implement CPU estimation.
+- [ ] Implement RAM estimation.
+- [ ] Implement storage estimation.
+- [ ] Implement GPU assessment.
+- [ ] Implement network assessment.
+- [ ] Generate minimum configuration.
+- [ ] Generate recommended configuration.
+- [ ] Generate high-load configuration.
+- [ ] Include assumptions and confidence.
+- [ ] Explain the evidence behind every estimate.
+
+### PHASE 10 – Runtime Profiling
+
+- [ ] Design isolated execution environment.
+- [ ] Implement resource limits.
+- [ ] Integrate JVM metrics.
+- [ ] Integrate Java Flight Recorder.
+- [ ] Collect CPU and RAM metrics.
+- [ ] Store profiling results.
+- [ ] Compare estimated and measured values.
+
+### PHASE 11 – Reporting
+
+- [ ] Generate architecture report.
+- [ ] Generate infrastructure report.
+- [ ] Generate code quality report.
+- [ ] Generate analysis summary.
+- [ ] Add report export.
+- [ ] Add analysis comparison.
+
+### PHASE 12 – Quality and Release
+
+- [ ] Complete automated testing.
+- [ ] Test with external repositories.
+- [ ] Test large repositories.
+- [ ] Test malformed repositories.
+- [ ] Perform security testing.
+- [ ] Optimize performance.
+- [ ] Complete documentation.
+- [ ] Prepare public demonstration.
+
+---
+
+## 10. MVP Definition – Code Visualiser 0.1
+
+The first usable release must be able to:
+
+1. Accept a public Git repository URL.
+2. Clone the repository safely.
+3. Detect a Java project.
+4. Parse its source files.
+5. Identify classes, interfaces, methods, and relationships.
+6. Generate a class and dependency graph.
+7. Detect basic Spring Boot application structure where present.
+8. Analyze Maven dependencies.
+9. Detect Docker and Docker Compose configuration.
+10. Generate an initial CPU, RAM, storage, and GPU assessment.
+11. Explain the assumptions and confidence of its estimates.
+12. Display the results through a usable web interface.
+
+Runtime profiling is not required for MVP 0.1.
+
+The first release should prioritize correctness and explainability over the number of supported technologies.
+
+---
+
+## 11. Codex Working Instructions
+
+Follow these rules throughout development:
+
+1. Read the entire TODO.md before making changes.
+2. Inspect the existing repository before creating files.
+3. Do not overwrite existing working code without understanding its purpose.
+4. Work on one development phase at a time.
+5. Do not implement future phases prematurely.
+6. Prefer complete, maintainable implementations over unnecessary abstractions.
+7. Keep modules loosely coupled.
+8. Use interfaces where they provide meaningful separation.
+9. Write automated tests for important functionality.
+10. Verify compilation and tests after changes.
+11. Document architectural decisions.
+12. Update TODO.md after completing tasks.
+13. Never claim a task is complete without verification.
+14. Report unresolved problems and technical limitations.
+15. Treat all imported repositories as untrusted input.
+16. Never execute arbitrary repository code during static analysis.
+17. Never present resource estimates as precise measurements.
+18. Explain the evidence and assumptions behind infrastructure recommendations.
+
+### Required workflow
+
+For every phase:
+
+1. Inspect.
+2. Analyze requirements.
+3. Prepare an implementation plan.
+4. Implement.
+5. Test.
+6. Verify.
+7. Document.
+8. Update TODO.md.
+9. Provide an implementation report.
+
+Start with PHASE 0 only.
+
+Do not continue to PHASE 1 without presenting the Phase 0 report and waiting for approval.
