@@ -64,8 +64,9 @@ class RepositoryImporterTest {
     void importsTheHeadOfASmallPublicRepository() {
         RepositoryImporter importer = new RepositoryImporter(new ImportDestinationPolicy("github.com"));
         try {
-            String commit = importer.importRepository("https://github.com/octocat/Hello-World");
-            assertTrue(commit.matches("[a-f0-9]{40}"));
+            RepositoryMetadata metadata = importer.importRepository("https://github.com/octocat/Hello-World");
+            assertTrue(metadata.commitId().matches("[a-f0-9]{40}"));
+            assertTrue(metadata.fileCount() > 0);
         } finally {
             importer.shutdown();
         }

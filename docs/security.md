@@ -11,7 +11,7 @@ The API accepts repository URLs as untrusted input. Project registration stores 
 ## Snapshot and analysis
 
 - Use a private, server-created temporary directory for each run. Restrict the file interface to regular files in the selected commit. Reject unsafe paths and skip symbolic links and submodule entries. Keep repository paths separate from host filesystem paths.
-- Enforce limits during transfer and analysis for downloaded bytes, local storage, file count, individual files, expanded data, execution time, and worker concurrency. Cancel an import or analysis when a hard limit is reached and record a safe failure code. Configure concrete defaults and test the limits when adding import.
+- The scanner caps a snapshot at 10,000 regular files, 20,000 tree entries, 64 MiB of summed blob sizes, 32 directory levels and 1,024 path bytes. It stores counts and up to 100 safe repository-relative manifest paths. The Git response and object counts also bound the pack and its index in temporary storage.
 - Treat manifests, source files and documentation as data. Use parsers that disable external lookups and arbitrary object construction. Static analysis must never run builds, repository scripts, package installation, Git hooks or application code.
 - Git handles close before workspace cleanup. The importer deletes its own temporary directory without following links after success, cancellation or failure. Host deployments need periodic cleanup of stale import directories after abrupt process termination.
 

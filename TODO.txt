@@ -594,9 +594,9 @@ Do not implement every module in one step.
 - [x] Implement repository URL validation.
 - [x] Integrate JGit.
 - [x] Clone public repositories.
-- [ ] Detect project files.
-- [ ] Identify languages.
-- [ ] Identify Maven and Gradle projects.
+- [x] Detect project files.
+- [x] Identify languages.
+- [x] Identify Maven and Gradle projects.
 - [ ] Store repository metadata.
 - [x] Implement cleanup.
 
