@@ -15,6 +15,8 @@ Detected languages and project files belong to the run that produced them. Repea
 
 ## Source analysis and graph
 
+Java analysis is stored per run. `java_source_analyses` records coverage counts for discovered, parsed, invalid and skipped files. `java_source_files` stores structured details keyed by the analysis ID and repository-relative path. The source rows and the successful run state are published in one transaction. Earlier runs keep their original metadata and have no source rows.
+
 | Table | Planned fields and constraints |
 | --- | --- |
 | `source_elements` | Run ID plus element key as the primary key, element kind, display name, qualified name and, where available, repository-relative path and source location. The key must distinguish overloaded methods and repeated names across modules. |

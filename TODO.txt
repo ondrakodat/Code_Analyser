@@ -610,7 +610,7 @@ Do not implement every module in one step.
 - [x] Extract interface implementations.
 - [x] Extract imports.
 - [x] Extract method calls.
-- [ ] Persist analysis results.
+- [x] Persist analysis results.
 
 ### PHASE 4 – Dependency Analysis
 

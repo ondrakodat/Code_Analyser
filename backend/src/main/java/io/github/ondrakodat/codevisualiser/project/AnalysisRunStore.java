@@ -9,6 +9,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 import io.github.ondrakodat.codevisualiser.repository.RepositoryMetadata;
+import io.github.ondrakodat.codevisualiser.repository.RepositorySnapshot;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
@@ -20,7 +21,7 @@ import tools.jackson.databind.json.JsonMapper;
 class AnalysisRunStore {
 
     static final int CAPACITY = 20;
-    private static final String ANALYZER_VERSION = "repository-import/1";
+    private static final String ANALYZER_VERSION = "repository-import/2";
     private static final long QUEUE_ADMISSION_LOCK = 1_731_824_027L;
     private static final JsonMapper JSON = JsonMapper.builder().build();
     private static final RowMapper<AnalysisRun> RUN = (row, index) -> {
@@ -33,9 +34,11 @@ class AnalysisRunStore {
     };
 
     private final JdbcClient jdbc;
+    private final JavaSourceStore javaSources;
 
-    AnalysisRunStore(JdbcClient jdbc) {
+    AnalysisRunStore(JdbcClient jdbc, JavaSourceStore javaSources) {
         this.jdbc = jdbc;
+        this.javaSources = javaSources;
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
@@ -63,24 +66,30 @@ class AnalysisRunStore {
                     ORDER BY requested_at, id LIMIT 1 FOR UPDATE SKIP LOCKED
                 ), claimed AS (
                     UPDATE analysis_runs AS run
-                    SET status = 'RUNNING', started_at = GREATEST(clock_timestamp(), run.requested_at)
+                    SET status = 'RUNNING', started_at = GREATEST(clock_timestamp(), run.requested_at),
+                        analyzer_version = :version
                     FROM next_run WHERE run.id = next_run.id
                     RETURNING run.id, run.project_id
                 )
                 SELECT claimed.id, projects.repository_url
                 FROM claimed JOIN projects ON projects.id = claimed.project_id
-                """).query((row, index) -> new ClaimedImport(row.getObject("id", UUID.class),
+                """).param("version", ANALYZER_VERSION).query((row, index) -> new ClaimedImport(row.getObject("id", UUID.class),
                 row.getString("repository_url"))).optional();
     }
 
-    void succeed(UUID id, RepositoryMetadata metadata) {
-        jdbc.sql("""
+    @Transactional
+    void succeed(UUID id, RepositorySnapshot snapshot) {
+        RepositoryMetadata metadata = snapshot.metadata();
+        int published = jdbc.sql("""
                 UPDATE analysis_runs
                 SET status = 'SUCCEEDED', finished_at = GREATEST(clock_timestamp(), started_at),
                     commit_id = :commitId, metadata = CAST(:metadata AS jsonb)
                 WHERE id = :id AND status = 'RUNNING'
                 """).param("id", id).param("commitId", metadata.commitId())
                 .param("metadata", JSON.writeValueAsString(metadata)).update();
+        if (published != 0) {
+            javaSources.insert(id, snapshot.javaSource());
+        }
     }
 
     void fail(UUID id, String code) {

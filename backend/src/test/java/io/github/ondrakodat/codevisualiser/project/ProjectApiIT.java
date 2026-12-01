@@ -5,6 +5,7 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
@@ -15,6 +16,9 @@ import java.util.stream.Stream;
 import io.github.ondrakodat.codevisualiser.CodeVisualiserApplication;
 import io.github.ondrakodat.codevisualiser.repository.RepositoryImporter;
 import io.github.ondrakodat.codevisualiser.repository.RepositoryMetadata;
+import io.github.ondrakodat.codevisualiser.repository.RepositorySnapshot;
+import io.github.ondrakodat.codevisualiser.source.JavaSourceAnalysis;
+import io.github.ondrakodat.codevisualiser.source.JavaSourceAnalyzer;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -22,6 +26,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.springframework.boot.SpringApplication;
 import org.springframework.context.ConfigurableApplicationContext;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 import tools.jackson.databind.JsonNode;
@@ -70,7 +75,8 @@ class ProjectApiIT {
 
     @BeforeEach
     void clearProjects() {
-        app.getBean(JdbcTemplate.class).execute("TRUNCATE TABLE analysis_runs, projects");
+        app.getBean(JdbcTemplate.class)
+                .execute("TRUNCATE TABLE java_source_files, java_source_analyses, analysis_runs, projects");
     }
 
     @Test
@@ -150,13 +156,17 @@ class ProjectApiIT {
                 runs.claimNext().orElseThrow());
         assertTrue(runs.claimNext().isEmpty());
 
-        RepositoryMetadata metadata = metadataFixture();
-        runs.succeed(queued.id(), metadata);
+        RepositorySnapshot snapshot = snapshotFixture();
+        runs.succeed(queued.id(), snapshot);
         AnalysisRun completed = runs.find(project.id(), queued.id()).orElseThrow();
         assertEquals(AnalysisRun.Status.SUCCEEDED, completed.status());
-        assertEquals(metadata, completed.metadata());
-        assertEquals(metadata.commitId(), completed.commitId());
+        assertEquals(snapshot.metadata(), completed.metadata());
+        assertEquals(snapshot.metadata().commitId(), completed.commitId());
         assertTrue(runs.find(other.id(), queued.id()).isEmpty());
+        JavaSourceStore.SourcePage source = app.getBean(JavaSourceStore.class).find(queued.id(), 0, 1)
+                .orElseThrow();
+        assertEquals(snapshot.javaSource().summary(), source.summary());
+        assertEquals(snapshot.javaSource().files(), source.items());
 
         AnalysisRun later = runs.queue(project.id());
         AnalysisRunStore.AnalysisPage history = runs.list(project.id(), 0, 10);
@@ -182,12 +192,35 @@ class ProjectApiIT {
                 "UPDATE analysis_runs SET started_at = clock_timestamp() - INTERVAL '3 minutes' WHERE id = ?",
                 queued.id());
         runs.expireAbandoned();
-        runs.succeed(queued.id(), metadataFixture());
+        runs.succeed(queued.id(), snapshotFixture());
         AnalysisRun expired = runs.find(abandoned.id(), queued.id()).orElseThrow();
         assertEquals(AnalysisRun.Status.FAILED, expired.status());
         assertEquals("worker_interrupted", expired.failureCode());
         assertNull(expired.metadata());
+        assertTrue(app.getBean(JavaSourceStore.class).find(queued.id(), 0, 1).isEmpty());
         assertEquals(AnalysisRun.Status.QUEUED, runs.queue(overflow.id()).status());
+    }
+
+    @Test
+    void rollsBackTheRunWhenJavaResultsCannotBeStored() {
+        ProjectService projects = app.getBean(ProjectService.class);
+        AnalysisRunStore runs = app.getBean(AnalysisRunStore.class);
+        JavaSourceStore javaSources = app.getBean(JavaSourceStore.class);
+        var project = projects.register("https://github.com/example/rollback");
+        AnalysisRun queued = runs.queue(project.id());
+        runs.claimNext().orElseThrow();
+
+        RepositorySnapshot valid = snapshotFixture();
+        var duplicate = valid.javaSource().files().getFirst();
+        var invalid = new RepositorySnapshot(valid.metadata(),
+                new JavaSourceAnalysis(new JavaSourceAnalysis.Summary(2, 2, 0, 0, true), List.of(duplicate, duplicate)));
+        assertThrows(DataIntegrityViolationException.class, () -> runs.succeed(queued.id(), invalid));
+        assertEquals(AnalysisRun.Status.RUNNING, runs.find(project.id(), queued.id()).orElseThrow().status());
+        assertTrue(javaSources.find(queued.id(), 0, 1).isEmpty());
+
+        runs.succeed(queued.id(), valid);
+        assertEquals(AnalysisRun.Status.SUCCEEDED, runs.find(project.id(), queued.id()).orElseThrow().status());
+        assertEquals(valid.javaSource().files(), javaSources.find(queued.id(), 0, 1).orElseThrow().items());
     }
 
     @Test
@@ -238,12 +271,17 @@ class ProjectApiIT {
                 .POST(HttpRequest.BodyPublishers.noBody()).build());
     }
 
-    private static RepositoryMetadata metadataFixture() {
-        return new RepositoryMetadata("0123456789012345678901234567890123456789", "main", 2, 32,
+    private static RepositorySnapshot snapshotFixture() {
+        var metadata = new RepositoryMetadata("0123456789012345678901234567890123456789", "main", 2, 32,
                 Map.of(RepositoryMetadata.Language.JAVA, 1),
                 Map.of(RepositoryMetadata.ProjectFileKind.MAVEN, 1),
                 List.of(new RepositoryMetadata.ProjectFile(RepositoryMetadata.ProjectFileKind.MAVEN, "pom.xml")),
                 false);
+        var source = new JavaSourceAnalyzer().analyze("src/Example.java",
+                "package example; class Example { void greet() { print(); } }".getBytes(StandardCharsets.UTF_8));
+        var javaSource = new JavaSourceAnalysis(new JavaSourceAnalysis.Summary(1, 1, 0, 0, true),
+                List.of(source.file()));
+        return new RepositorySnapshot(metadata, javaSource);
     }
 
     private static HttpRequest registration(String url) {
