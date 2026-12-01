@@ -4,16 +4,16 @@
 
 The API accepts repository URLs as untrusted input. Project registration stores metadata. Only the repository engine initiates Git connections during import.
 
-- Accept HTTPS on port 443 and require an exact match against a configured Git host allowlist. Begin with `github.com` and allow operators to add supported public providers. Reject URLs containing user information, query strings, fragments or IP literals.
-- Enforce the destination policy at connection time for IPv4 and IPv6. Restrict importer egress to approved public Git destinations and deny private, loopback, link-local and other non-public addresses. Disable redirects and preserve TLS certificate and hostname verification. [OWASP SSRF prevention guidance](https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html)
-- Use a shallow JGit clone without a worktree and read files as Git objects at the resolved commit. Disable submodule cloning and leave Git LFS pointers unresolved. A shallow clone limits history depth. Enforce independent byte and time limits. [JGit clone API](https://download.eclipse.org/jgit/site/6.4.0.202211300538-r/org.eclipse.jgit/apidocs/org.eclipse.jgit/org/eclipse/jgit/api/CloneCommand.html)
+- Accept HTTPS on port 443 and match the host exactly against `IMPORT_ALLOWED_HOSTS`, which defaults to `github.com`. Import paths use slash-separated repository namespace and name segments made of ASCII letters, numbers, periods, underscores and hyphens. Reject credentials, query strings, fragments, dot segments and IP literals.
+- The HTTP connector uses the validated DNS answers for its socket connection, preserves TLS hostname and certificate verification, and rejects redirects. Import requests use direct HTTPS and ignore system proxy settings and inherited Git credentials. Private, loopback, link-local and other non-public network ranges are blocked for IPv4 and IPv6. [OWASP SSRF prevention guidance](https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html) · [IANA IPv4 registry](https://www.iana.org/assignments/iana-ipv4-special-registry) · [IANA IPv6 registry](https://www.iana.org/assignments/iana-ipv6-special-registry)
+- The JGit importer fetches a depth-one snapshot of the remote `HEAD` into a bare repository. It accepts only the Git discovery and upload-pack HTTP routes for the validated repository. Submodules and LFS objects stay unfetched. The transfer is limited to 16 MiB, 25,000 Git objects and 4 MiB per object. Connect and idle timeouts are five seconds, with a 30-second budget for the import.
 
 ## Snapshot and analysis
 
 - Use a private, server-created temporary directory for each run. Restrict the file interface to regular files in the selected commit. Reject unsafe paths and skip symbolic links and submodule entries. Keep repository paths separate from host filesystem paths.
 - Enforce limits during transfer and analysis for downloaded bytes, local storage, file count, individual files, expanded data, execution time, and worker concurrency. Cancel an import or analysis when a hard limit is reached and record a safe failure code. Configure concrete defaults and test the limits when adding import.
 - Treat manifests, source files and documentation as data. Use parsers that disable external lookups and arbitrary object construction. Static analysis must never run builds, repository scripts, package installation, Git hooks or application code.
-- Close Git handles before cleanup. Delete only the run directory and avoid following links. Clean up after success, cancellation and failure, and reclaim stale workspaces after worker interruption.
+- Git handles close before workspace cleanup. The importer deletes its own temporary directory without following links after success, cancellation or failure. Host deployments need periodic cleanup of stale import directories after abrupt process termination.
 
 ## Stored and displayed data
 

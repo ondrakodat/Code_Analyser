@@ -16,6 +16,9 @@ public final class RepositoryImportException extends RuntimeException {
     public enum Code {
         REPOSITORY_NOT_ALLOWED,
         DESTINATION_BLOCKED,
-        REPOSITORY_UNAVAILABLE
+        REPOSITORY_UNAVAILABLE,
+        IMPORT_LIMIT_EXCEEDED,
+        IMPORT_TIMED_OUT,
+        WORKSPACE_FAILURE
     }
 }

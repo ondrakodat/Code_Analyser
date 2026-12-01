@@ -592,13 +592,13 @@ Do not implement every module in one step.
 ### PHASE 2 – Git Repository Import
 
 - [x] Implement repository URL validation.
-- [ ] Integrate JGit.
-- [ ] Clone public repositories.
+- [x] Integrate JGit.
+- [x] Clone public repositories.
 - [ ] Detect project files.
 - [ ] Identify languages.
 - [ ] Identify Maven and Gradle projects.
 - [ ] Store repository metadata.
-- [ ] Implement cleanup.
+- [x] Implement cleanup.
 
 ### PHASE 3 – Java Source Analysis
 
