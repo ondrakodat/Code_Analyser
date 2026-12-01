@@ -24,14 +24,14 @@ The initial backend is a single Spring Boot application with feature packages in
 1. Project management records a repository URL. Once import is available, a user can request a run identified by its own ID. Multiple runs retain independent histories for the same project.
 2. The worker claims a queued run through an atomic status update. The repository engine acquires a snapshot and records its resolved commit ID.
 3. Analysis modules read the bounded snapshot through the repository engine's file interface. Where providers vary by language, define an interface for their common input and output and register implementations in the source analysis package. Dependency and infrastructure analysis can also read build and deployment files.
-4. Modules return structured results. Project management publishes results and the successful status in a single transaction. Record failures with a stable error code and a safe message. Release the temporary snapshot when the run finishes or fails.
-5. API queries and report generation read persisted results. Clean up workspaces left behind by an interrupted worker and expire abandoned runs so the frontend can display a terminal status.
+4. Modules return structured results. Project management publishes results and the successful status atomically. Failures carry a stable error code. The repository engine releases the temporary snapshot when the run finishes or fails.
+5. API queries and report generation read persisted results. The worker expires abandoned runs so the frontend can display a terminal status. Docker Compose places temporary workspaces on disposable storage.
 
 Keep controllers thin and place orchestration and transaction boundaries in application services. Analysis modules should exchange structured inputs and results. Persist those through application services and keep database entities inside backend persistence. Reads of previous results use the stored model independently of snapshot availability.
 
 ## REST API
 
-Phase 1 exposes `GET /api/v1/projects`, `POST /api/v1/projects` and `GET /api/v1/projects/{projectId}`. Project registration stores metadata. Phase 2 will introduce submission and lookup of analysis runs under `/api/v1/projects/{projectId}/analyses` and return a run identifier for status polling. [Project REST API](api.md)
+Project registration, listing and lookup are exposed under `/api/v1/projects`. Submit and read an asynchronous import through `/api/v1/projects/{projectId}/analyses`. Submissions return the new run's status URL. [Project REST API](api.md) · [Repository import API](imports.md)
 
 Document request and response schemas, error codes and examples as each endpoint is implemented. Use DTOs at the API boundary. Bound list sizes and add graph filters and pagination when graph reads are introduced. A graph response should allow the client to identify a node and its relationship types without downloading the repository contents.
 

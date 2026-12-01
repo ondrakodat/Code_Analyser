@@ -13,11 +13,13 @@ import java.util.UUID;
 import java.util.stream.Stream;
 
 import io.github.ondrakodat.codevisualiser.CodeVisualiserApplication;
+import io.github.ondrakodat.codevisualiser.repository.RepositoryImporter;
 import io.github.ondrakodat.codevisualiser.repository.RepositoryMetadata;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.springframework.boot.SpringApplication;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -47,6 +49,8 @@ class ProjectApiIT {
         app = SpringApplication.run(CodeVisualiserApplication.class,
                 "--server.address=127.0.0.1",
                 "--server.port=0",
+                "--code-visualiser.import.worker-enabled=false",
+                "--code-visualiser.import.allowed-hosts=github.com",
                 "--spring.datasource.url=" + POSTGRES.getJdbcUrl(),
                 "--spring.datasource.username=" + POSTGRES.getUsername(),
                 "--spring.datasource.password=" + POSTGRES.getPassword());
@@ -184,6 +188,54 @@ class ProjectApiIT {
         assertEquals("worker_interrupted", expired.failureCode());
         assertNull(expired.metadata());
         assertEquals(AnalysisRun.Status.QUEUED, runs.queue(overflow.id()).status());
+    }
+
+    @Test
+    void submitsAndListsImportsThroughTheProjectApi() throws Exception {
+        String project = registerAt("https://github.com/user/repo");
+        String other = registerAt("https://example.com/user/repo");
+        HttpResponse<String> queued = postTo(project + "/analyses");
+        assertEquals(202, queued.statusCode());
+        String location = queued.headers().firstValue("Location").orElseThrow();
+        JsonNode run = JSON.readTree(queued.body());
+        assertEquals(project + "/analyses/" + run.path("id").asString(), location);
+        assertEquals("QUEUED", run.path("status").asString());
+        assertEquals(run, JSON.readTree(get(location).body()));
+        assertProblem(postTo(project + "/analyses"), 409, "analysis_already_active");
+        assertProblem(postTo(other + "/analyses"), 422, "repository_not_allowed");
+        assertProblem(get(other + "/analyses/" + run.path("id").asString()), 404, "analysis_not_found");
+
+        JsonNode history = JSON.readTree(get(project + "/analyses?size=1").body());
+        assertEquals(1, history.path("totalElements").asInt());
+        assertEquals(run, history.path("items").path(0));
+    }
+
+    @Test
+    @EnabledIfSystemProperty(named = "git.import.live", matches = "true")
+    void publishesMetadataFromAPublicRepositoryToTheApi() throws Exception {
+        String project = registerAt("https://github.com/octocat/Hello-World");
+        HttpResponse<String> queued = postTo(project + "/analyses");
+        assertEquals(202, queued.statusCode());
+        String location = queued.headers().firstValue("Location").orElseThrow();
+        new ProjectImportWorker(app.getBean(AnalysisRunStore.class), app.getBean(RepositoryImporter.class)).processNext();
+        HttpResponse<String> response = get(location);
+        assertEquals(200, response.statusCode());
+        JsonNode result = JSON.readTree(response.body());
+        assertEquals("SUCCEEDED", result.path("status").asString(), response.body());
+        assertTrue(result.path("commitId").asString().matches("[a-f0-9]{40}"));
+        assertEquals(result.path("commitId"), result.path("metadata").path("commitId"));
+        assertTrue(result.path("metadata").path("fileCount").asInt() > 0);
+    }
+
+    private static String registerAt(String url) throws IOException, InterruptedException {
+        HttpResponse<String> response = send(registration(url));
+        assertEquals(201, response.statusCode());
+        return response.headers().firstValue("Location").orElseThrow();
+    }
+
+    private static HttpResponse<String> postTo(String path) throws IOException, InterruptedException {
+        return send(HttpRequest.newBuilder(server.resolve(path)).timeout(Duration.ofSeconds(10))
+                .POST(HttpRequest.BodyPublishers.noBody()).build());
     }
 
     private static RepositoryMetadata metadataFixture() {

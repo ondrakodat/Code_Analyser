@@ -13,7 +13,8 @@ The API accepts repository URLs as untrusted input. Project registration stores 
 - Use a private, server-created temporary directory for each run. Restrict the file interface to regular files in the selected commit. Reject unsafe paths and skip symbolic links and submodule entries. Keep repository paths separate from host filesystem paths.
 - The scanner caps a snapshot at 10,000 regular files, 20,000 tree entries, 64 MiB of summed blob sizes, 32 directory levels and 1,024 path bytes. It stores counts and up to 100 safe repository-relative manifest paths. The Git response and object counts also bound the pack and its index in temporary storage.
 - Treat manifests, source files and documentation as data. Use parsers that disable external lookups and arbitrary object construction. Static analysis must never run builds, repository scripts, package installation, Git hooks or application code.
-- Git handles close before workspace cleanup. The importer deletes its own temporary directory without following links after success, cancellation or failure. Host deployments need periodic cleanup of stale import directories after abrupt process termination.
+- Git handles close before workspace cleanup. The importer deletes its own temporary directory without following links after success, cancellation or failure. Docker Compose gives the backend a disposable 64 MiB filesystem for temporary storage. When running directly on the host, use the operating system's temporary-file cleanup for directories left by abrupt process termination.
+- The database admits up to 20 queued and active imports across service instances. Each instance has one serial import worker. Self-hosted or shared deployments should use separate egress rules that restrict imports to the approved Git providers.
 
 ## Stored and displayed data
 

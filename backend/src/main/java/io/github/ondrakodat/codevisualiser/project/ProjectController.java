@@ -5,6 +5,7 @@ import java.util.UUID;
 
 import io.github.ondrakodat.codevisualiser.project.ProjectService.ProjectDetails;
 import io.github.ondrakodat.codevisualiser.project.ProjectService.ProjectPage;
+import io.github.ondrakodat.codevisualiser.repository.RepositoryImportException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
@@ -26,9 +27,11 @@ class ProjectController {
     static final String PATH = "/api/v1/projects";
 
     private final ProjectService projects;
+    private final ProjectAnalysisService analyses;
 
-    ProjectController(ProjectService projects) {
+    ProjectController(ProjectService projects, ProjectAnalysisService analyses) {
         this.projects = projects;
+        this.analyses = analyses;
     }
 
     @PostMapping
@@ -47,6 +50,24 @@ class ProjectController {
         return projects.list(page, size);
     }
 
+    @PostMapping("/{projectId}/analyses")
+    ResponseEntity<AnalysisRun> requestAnalysis(@PathVariable UUID projectId) {
+        AnalysisRun analysis = analyses.requestImport(projectId);
+        URI location = URI.create(PATH + "/" + projectId + "/analyses/" + analysis.id());
+        return ResponseEntity.accepted().location(location).body(analysis);
+    }
+
+    @GetMapping("/{projectId}/analyses")
+    AnalysisRunStore.AnalysisPage listAnalyses(@PathVariable UUID projectId,
+            @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size) {
+        return analyses.list(projectId, page, size);
+    }
+
+    @GetMapping("/{projectId}/analyses/{analysisId}")
+    AnalysisRun getAnalysis(@PathVariable UUID projectId, @PathVariable UUID analysisId) {
+        return analyses.get(projectId, analysisId);
+    }
+
     @ExceptionHandler(RepositoryUrl.InvalidRepositoryUrlException.class)
     ProblemDetail invalidRepositoryUrl() {
         return problem(HttpStatus.BAD_REQUEST, "invalid_repository_url", "Provide a valid HTTPS repository URL.");
@@ -60,6 +81,28 @@ class ProjectController {
     @ExceptionHandler(ProjectService.ProjectNotFoundException.class)
     ProblemDetail projectNotFound() {
         return problem(HttpStatus.NOT_FOUND, "project_not_found", "The requested project does not exist.");
+    }
+
+    @ExceptionHandler(ProjectAnalysisService.AnalysisNotFoundException.class)
+    ProblemDetail analysisNotFound() {
+        return problem(HttpStatus.NOT_FOUND, "analysis_not_found", "The requested analysis does not exist.");
+    }
+
+    @ExceptionHandler(RepositoryImportException.class)
+    ProblemDetail unsupportedImport() {
+        return problem(HttpStatus.UNPROCESSABLE_CONTENT, "repository_not_allowed",
+                "The repository URL does not meet the import rules.");
+    }
+
+    @ExceptionHandler(AnalysisRunStore.ActiveRunException.class)
+    ProblemDetail activeAnalysis() {
+        return problem(HttpStatus.CONFLICT, "analysis_already_active",
+                "This project already has a queued or running analysis.");
+    }
+
+    @ExceptionHandler(AnalysisRunStore.QueueFullException.class)
+    ProblemDetail analysisQueueFull() {
+        return problem(HttpStatus.TOO_MANY_REQUESTS, "analysis_queue_full", "The import queue is full.");
     }
 
     @ExceptionHandler(ProjectService.InvalidProjectPageException.class)

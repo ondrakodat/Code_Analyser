@@ -14,4 +14,4 @@ Code Visualiser turns a Git repository into a navigable map of its source code a
 
 Start with the [development guide](docs/development.md) for tool requirements and project conventions. See the [architecture](docs/architecture.md) and [initial data model](docs/data-model.md) for backend responsibilities and persistence. The [security boundaries](docs/security.md) define constraints for repository import and runtime profiling.
 
-The backend can register, list and retrieve projects with PostgreSQL persistence. See the [startup instructions](backend/README.md) and [REST API reference](docs/api.md).
+The backend registers projects and imports public Git repositories to detect languages and project files. PostgreSQL retains import history and results. See the [startup instructions](backend/README.md) and [repository import API](docs/imports.md).

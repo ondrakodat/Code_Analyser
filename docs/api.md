@@ -1,6 +1,6 @@
 # Project REST API
 
-The local backend listens at `http://127.0.0.1:8080` by default. This API registers and retrieves metadata. Repository import and analysis arrive in Phase 2.
+The local backend listens at `http://127.0.0.1:8080` by default. Register and retrieve projects with this API. Use the [repository import API](imports.md) to submit and inspect analysis runs.
 
 ## Register a project
 

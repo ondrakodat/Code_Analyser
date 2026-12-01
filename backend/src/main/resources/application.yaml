@@ -16,3 +16,4 @@ server:
 code-visualiser:
   import:
     allowed-hosts: ${IMPORT_ALLOWED_HOSTS:github.com}
+    worker-enabled: ${IMPORT_WORKER_ENABLED:true}

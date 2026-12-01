@@ -597,7 +597,7 @@ Do not implement every module in one step.
 - [x] Detect project files.
 - [x] Identify languages.
 - [x] Identify Maven and Gradle projects.
-- [ ] Store repository metadata.
+- [x] Store repository metadata.
 - [x] Implement cleanup.
 
 ### PHASE 3 – Java Source Analysis

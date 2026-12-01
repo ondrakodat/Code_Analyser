@@ -43,12 +43,16 @@ class ProjectService {
 
     @Transactional(readOnly = true)
     ProjectPage list(int page, int size) {
-        if (page < 0 || size < 1 || size > MAX_PAGE_SIZE || (long) page * size > Integer.MAX_VALUE) {
-            throw new InvalidProjectPageException();
-        }
+        requireValidPage(page, size);
         Page<ProjectDetails> result = projects.findAll(PageRequest.of(page, size, PROJECT_ORDER))
                 .map(ProjectDetails::from);
         return new ProjectPage(result.getContent(), page, size, result.getTotalElements(), result.getTotalPages());
+    }
+
+    static void requireValidPage(int page, int size) {
+        if (page < 0 || size < 1 || size > MAX_PAGE_SIZE || (long) page * size > Integer.MAX_VALUE) {
+            throw new InvalidProjectPageException();
+        }
     }
 
     record ProjectDetails(UUID id, String repositoryUrl, Instant createdAt, Instant updatedAt) {
