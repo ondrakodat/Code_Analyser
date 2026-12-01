@@ -623,12 +623,12 @@ Do not implement every module in one step.
 
 ### PHASE 5 – Architecture Analysis
 
-- [ ] Detect architectural layers.
-- [ ] Identify controllers.
-- [ ] Identify services.
-- [ ] Identify repositories.
+- [x] Detect architectural layers.
+- [x] Identify controllers.
+- [x] Identify services.
+- [x] Identify repositories.
 - [ ] Detect REST endpoints.
-- [ ] Identify entities.
+- [x] Identify entities.
 - [ ] Generate architecture model.
 - [ ] Implement architectural quality checks.
 
