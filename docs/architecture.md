@@ -37,4 +37,4 @@ Document request and response schemas, error codes and examples as each endpoint
 
 ## Persistence
 
-The [initial data model](data-model.md) defines project and run identity, status transitions and result ownership. Add each schema migration when its corresponding feature is implemented. The [development guide](development.md) describes the local tool requirements.
+The [initial data model](data-model.md) defines project and run identity, status transitions and result ownership. Add each schema migration when its corresponding feature is implemented. The [development guide](development.md) describes the local tool requirements. Review the [security boundaries](security.md) before adding repository access or runtime profiling.

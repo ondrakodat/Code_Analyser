@@ -575,9 +575,9 @@ Do not implement every module in one step.
 - [x] Define architecture.
 - [x] Define module responsibilities.
 - [x] Establish coding standards.
-- [ ] Prepare technical documentation.
+- [x] Prepare technical documentation.
 - [x] Define initial data model.
-- [ ] Document security boundaries.
+- [x] Document security boundaries.
 
 ### PHASE 1 – Backend Foundation
 
