@@ -616,9 +616,9 @@ Do not implement every module in one step.
 
 - [x] Analyze Maven dependencies.
 - [x] Analyze Gradle dependencies.
-- [ ] Detect internal module relationships.
-- [ ] Build dependency graph.
-- [ ] Detect cyclic dependencies.
+- [x] Detect internal module relationships.
+- [x] Build dependency graph.
+- [x] Detect cyclic dependencies.
 - [x] Identify dependency versions.
 
 ### PHASE 5 – Architecture Analysis
