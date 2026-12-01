@@ -615,11 +615,11 @@ Do not implement every module in one step.
 ### PHASE 4 – Dependency Analysis
 
 - [x] Analyze Maven dependencies.
-- [ ] Analyze Gradle dependencies.
+- [x] Analyze Gradle dependencies.
 - [ ] Detect internal module relationships.
 - [ ] Build dependency graph.
 - [ ] Detect cyclic dependencies.
-- [ ] Identify dependency versions.
+- [x] Identify dependency versions.
 
 ### PHASE 5 – Architecture Analysis
 

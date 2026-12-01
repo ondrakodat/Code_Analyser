@@ -1,6 +1,7 @@
 package io.github.ondrakodat.codevisualiser.dependency;
 
 import java.util.ArrayDeque;
+import java.util.Locale;
 import java.util.regex.Pattern;
 
 final class ManifestValues {
@@ -18,6 +19,12 @@ final class ManifestValues {
 
     static String version(String value) {
         return value != null && VERSION.matcher(value).matches() ? value : null;
+    }
+
+    static boolean usableProperty(String name) {
+        String lower = name.toLowerCase(Locale.ROOT);
+        return !lower.startsWith("env.") && !lower.startsWith("settings.") && !lower.contains("token")
+                && !lower.contains("password") && !lower.contains("credential") && !lower.contains("secret");
     }
 
     static String directory(String path) {

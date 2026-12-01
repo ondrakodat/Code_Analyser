@@ -5,7 +5,6 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -181,11 +180,8 @@ final class MavenModel {
             do {
                 MatchResult match = matches.toMatchResult();
                 String name = match.group(1);
-                String lower = name.toLowerCase(Locale.ROOT);
                 String property = context.get(name);
-                if (property == null || property.length() > MAX_EXPANDED_LENGTH || lower.startsWith("env.")
-                        || lower.startsWith("settings.") || lower.contains("token") || lower.contains("password")
-                        || lower.contains("credential") || lower.contains("secret")) {
+                if (property == null || property.length() > MAX_EXPANDED_LENGTH || !ManifestValues.usableProperty(name)) {
                     return null;
                 }
                 matches.appendReplacement(output, java.util.regex.Matcher.quoteReplacement(property));
