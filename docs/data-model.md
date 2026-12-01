@@ -1,6 +1,6 @@
 # Initial data model
 
-PostgreSQL will persist repository registrations and independent analysis runs. Use UUIDs for public identifiers and `timestamptz` for timestamps. Version the schema through migrations as the relevant phases introduce persistence.
+PostgreSQL persists repository registrations. Independent analysis runs are planned for Phase 2. Use UUIDs for public identifiers and `timestamptz` for timestamps. Flyway applies schema changes through versioned migrations.
 
 ## Project management
 

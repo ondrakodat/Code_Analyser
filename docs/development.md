@@ -17,6 +17,8 @@ Checked on 2026-12-01 in the Windows PowerShell workspace. Run the same commands
 
 Backend development requires Java 25. The Maven Wrapper exposes the same build entry point on Windows and Unix. Use a Docker engine accessible to the development shell for Compose and Testcontainers. Node.js and npm are required when frontend development begins. [Backend build instructions](../backend/README.md)
 
+If Maven Central uses a TLS certificate chain trusted by Windows and Maven reports a PKIX error, add `-Djavax.net.ssl.trustStoreType=Windows-ROOT -Djavax.net.ssl.trustStore=NONE` to `MAVEN_OPTS` for the build shell. Maven then uses the Windows root certificate store for TLS verification.
+
 ## Conventions
 
 - Organize backend code by feature and keep test packages aligned with the packages they cover. Use JUnit for unit tests and Testcontainers for persistence integration tests when those features are introduced.

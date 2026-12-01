@@ -587,7 +587,7 @@ Do not implement every module in one step.
 - [x] Implement basic project management.
 - [x] Create REST API.
 - [x] Add automated tests.
-- [ ] Prepare Docker configuration.
+- [x] Prepare Docker configuration.
 
 ### PHASE 2 – Git Repository Import
 
