@@ -7,10 +7,13 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Stream;
 
 import io.github.ondrakodat.codevisualiser.CodeVisualiserApplication;
+import io.github.ondrakodat.codevisualiser.repository.RepositoryMetadata;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -24,6 +27,8 @@ import tools.jackson.databind.json.JsonMapper;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ProjectApiIT {
@@ -61,7 +66,7 @@ class ProjectApiIT {
 
     @BeforeEach
     void clearProjects() {
-        app.getBean(JdbcTemplate.class).execute("TRUNCATE TABLE projects");
+        app.getBean(JdbcTemplate.class).execute("TRUNCATE TABLE analysis_runs, projects");
     }
 
     @Test
@@ -126,6 +131,67 @@ class ProjectApiIT {
         assertProblem(get(PROJECTS + "?page=2147483647&size=2"), 400, "invalid_pagination");
         assertProblem(get(PROJECTS + "/invalid-uuid"), 400, "invalid_parameter");
         assertProblem(get(PROJECTS + "/" + UUID.randomUUID()), 404, "project_not_found");
+    }
+
+    @Test
+    void persistsMetadataAndRetainsIndependentRuns() {
+        ProjectService projects = app.getBean(ProjectService.class);
+        AnalysisRunStore runs = app.getBean(AnalysisRunStore.class);
+        var project = projects.register("https://github.com/example/project");
+        var other = projects.register("https://github.com/example/other");
+        AnalysisRun queued = runs.queue(project.id());
+        assertEquals(AnalysisRun.Status.QUEUED, queued.status());
+        assertThrows(AnalysisRunStore.ActiveRunException.class, () -> runs.queue(project.id()));
+        assertEquals(new AnalysisRunStore.ClaimedImport(queued.id(), project.repositoryUrl()),
+                runs.claimNext().orElseThrow());
+        assertTrue(runs.claimNext().isEmpty());
+
+        RepositoryMetadata metadata = metadataFixture();
+        runs.succeed(queued.id(), metadata);
+        AnalysisRun completed = runs.find(project.id(), queued.id()).orElseThrow();
+        assertEquals(AnalysisRun.Status.SUCCEEDED, completed.status());
+        assertEquals(metadata, completed.metadata());
+        assertEquals(metadata.commitId(), completed.commitId());
+        assertTrue(runs.find(other.id(), queued.id()).isEmpty());
+
+        AnalysisRun later = runs.queue(project.id());
+        AnalysisRunStore.AnalysisPage history = runs.list(project.id(), 0, 10);
+        assertEquals(List.of(later.id(), completed.id()), history.items().stream().map(AnalysisRun::id).toList());
+        assertEquals(2, history.totalElements());
+        assertNull(history.items().get(1).metadata());
+    }
+
+    @Test
+    void capsPendingRunsAndExpiresAnInterruptedWorker() {
+        ProjectService projects = app.getBean(ProjectService.class);
+        AnalysisRunStore runs = app.getBean(AnalysisRunStore.class);
+        var abandoned = projects.register("https://github.com/example/abandoned");
+        AnalysisRun queued = runs.queue(abandoned.id());
+        runs.claimNext().orElseThrow();
+        for (int i = 1; i < AnalysisRunStore.CAPACITY; i++) {
+            runs.queue(projects.register("https://github.com/example/pending-" + i).id());
+        }
+        var overflow = projects.register("https://github.com/example/overflow");
+        assertThrows(AnalysisRunStore.QueueFullException.class, () -> runs.queue(overflow.id()));
+
+        app.getBean(JdbcTemplate.class).update(
+                "UPDATE analysis_runs SET started_at = clock_timestamp() - INTERVAL '3 minutes' WHERE id = ?",
+                queued.id());
+        runs.expireAbandoned();
+        runs.succeed(queued.id(), metadataFixture());
+        AnalysisRun expired = runs.find(abandoned.id(), queued.id()).orElseThrow();
+        assertEquals(AnalysisRun.Status.FAILED, expired.status());
+        assertEquals("worker_interrupted", expired.failureCode());
+        assertNull(expired.metadata());
+        assertEquals(AnalysisRun.Status.QUEUED, runs.queue(overflow.id()).status());
+    }
+
+    private static RepositoryMetadata metadataFixture() {
+        return new RepositoryMetadata("0123456789012345678901234567890123456789", "main", 2, 32,
+                Map.of(RepositoryMetadata.Language.JAVA, 1),
+                Map.of(RepositoryMetadata.ProjectFileKind.MAVEN, 1),
+                List.of(new RepositoryMetadata.ProjectFile(RepositoryMetadata.ProjectFileKind.MAVEN, "pom.xml")),
+                false);
     }
 
     private static HttpRequest registration(String url) {

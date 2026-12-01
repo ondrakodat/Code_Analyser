@@ -1,17 +1,17 @@
 # Initial data model
 
-PostgreSQL persists repository registrations. Independent analysis runs are planned for Phase 2. Use UUIDs for public identifiers and `timestamptz` for timestamps. Flyway applies schema changes through versioned migrations.
+PostgreSQL persists repository registrations and independent analysis runs. Public identifiers are UUIDs and timestamps use `timestamptz`. Flyway applies schema changes through versioned migrations.
 
 ## Project management
 
 | Table | Initial fields and constraints |
 | --- | --- |
 | `projects` | UUID primary key, normalized HTTPS repository URL with a unique constraint, and timestamps for creation and update. Keep the URL path case intact. URL eligibility and remote access policy are enforced before import. |
-| `analysis_runs` | UUID primary key, project foreign key, status, requested timestamp, nullable start and finish timestamps, nullable resolved Git commit ID, analyzer version, and nullable failure code. Index the project ID with the requested timestamp and run ID for ordered history. |
+| `analysis_runs` | UUID primary key, project foreign key, status, requested timestamp, nullable start and finish timestamps, analyzer version, and fields for the resolved Git commit and JSONB metadata or a failure code. History is indexed by project ID, requested timestamp and run ID. |
 
-Run states are `QUEUED`, `RUNNING`, `SUCCEEDED` and `FAILED`. A queued run can become running when a worker claims it or failed when the request cannot be executed. A running run moves to one terminal state. `started_at` is set when the worker claims the run and `finished_at` when the run becomes terminal. A successful run must have a resolved commit ID. A failed run can have a commit ID if the failure occurred after import. A repeat analysis creates a new run. Status changes and publication of results are scoped to that run.
+Run states are `QUEUED`, `RUNNING`, `SUCCEEDED` and `FAILED`. The worker claims the oldest queued run with a row lock and sets `started_at`. An atomic update sets the terminal status and `finished_at` together with the resolved commit and metadata or a failure code. A worker can finish only a running run. A running job left uncompleted for two minutes is marked failed. A partial unique index allows one queued or running import per project. Queue admission uses a transaction lock to cap pending and running jobs at 20 across instances.
 
-Store detected languages, build files and module metadata against the run that produced them, beginning in Phase 2. Derive a project's latest analysis status from its most recently requested run. A project with no runs has no analysis status.
+Detected languages and project files belong to the run that produced them. Repeating an import creates a new run. The history is sorted by request time, most recent first, with run ID as a secondary sort key. A project with no runs has no analysis status.
 
 ## Source analysis and graph
 
