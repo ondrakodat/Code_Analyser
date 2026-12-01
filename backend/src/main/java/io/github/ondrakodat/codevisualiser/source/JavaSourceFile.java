@@ -1,0 +1,31 @@
+package io.github.ondrakodat.codevisualiser.source;
+
+import java.util.List;
+
+public record JavaSourceFile(String path, String packageName, List<ImportReference> imports,
+                             List<JavaType> types) {
+
+    public record Position(int line, int column) {
+    }
+
+    public record ImportReference(String name, boolean staticImport, boolean wildcard, Position position) {
+    }
+
+    public record JavaType(TypeKind kind, String name, String qualifiedName, Position position,
+                           List<String> annotations, List<String> extendsTypes, List<String> implementsTypes,
+                           List<Field> fields, List<Callable> callables) {
+    }
+
+    public record Field(FieldKind kind, String name, String type, Position position, List<String> annotations) {
+    }
+
+    public record Callable(CallableKind kind, String name, List<String> parameterTypes, String returnType,
+                           Position position, List<String> annotations) {
+    }
+
+    public enum TypeKind { CLASS, INTERFACE, ENUM, RECORD, ANNOTATION }
+
+    public enum FieldKind { FIELD, RECORD_COMPONENT, ENUM_CONSTANT }
+
+    public enum CallableKind { METHOD, CONSTRUCTOR, COMPACT_CONSTRUCTOR, ANNOTATION_MEMBER }
+}

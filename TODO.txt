@@ -602,13 +602,13 @@ Do not implement every module in one step.
 
 ### PHASE 3 – Java Source Analysis
 
-- [ ] Integrate JavaParser.
-- [ ] Analyze packages.
-- [ ] Discover classes and interfaces.
-- [ ] Discover methods and constructors.
-- [ ] Extract inheritance.
-- [ ] Extract interface implementations.
-- [ ] Extract imports.
+- [x] Integrate JavaParser.
+- [x] Analyze packages.
+- [x] Discover classes and interfaces.
+- [x] Discover methods and constructors.
+- [x] Extract inheritance.
+- [x] Extract interface implementations.
+- [x] Extract imports.
 - [ ] Extract method calls.
 - [ ] Persist analysis results.
 
