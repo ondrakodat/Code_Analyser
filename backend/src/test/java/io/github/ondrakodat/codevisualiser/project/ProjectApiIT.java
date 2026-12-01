@@ -244,9 +244,64 @@ class ProjectApiIT {
     }
 
     @Test
+    void showsJavaCoverageAndPagesWithinTheOwningProject() throws Exception {
+        String project = registerAt("https://github.com/user/java-project");
+        String other = registerAt("https://github.com/user/another-project");
+        HttpResponse<String> queued = postTo(project + "/analyses");
+        assertEquals(202, queued.statusCode());
+        String location = queued.headers().firstValue("Location").orElseThrow();
+        UUID runId = UUID.fromString(JSON.readTree(queued.body()).path("id").asString());
+        assertProblem(get(location + "/java"), 404, "java_source_unavailable");
+
+        AnalysisRunStore runs = app.getBean(AnalysisRunStore.class);
+        runs.claimNext().orElseThrow();
+        RepositorySnapshot first = snapshotFixture();
+        var differentFile = new JavaSourceAnalyzer().analyze("src/A.java",
+                "package example; class A {}".getBytes(StandardCharsets.UTF_8)).file();
+        runs.succeed(runId, new RepositorySnapshot(first.metadata(),
+                new JavaSourceAnalysis(new JavaSourceAnalysis.Summary(3, 2, 0, 1, false),
+                        List.of(first.javaSource().files().getFirst(), differentFile))));
+
+        HttpResponse<String> initial = get(location + "/java?size=1");
+        assertEquals(200, initial.statusCode());
+        JsonNode page = JSON.readTree(initial.body());
+        assertEquals(0, page.path("page").asInt());
+        assertEquals(2, page.path("totalElements").asInt());
+        assertEquals(2, page.path("totalPages").asInt());
+        assertFalse(page.path("summary").path("complete").asBoolean());
+        assertEquals(1, page.path("summary").path("skippedFiles").asInt());
+        assertEquals("src/A.java", page.path("items").path(0).path("path").asString());
+        JsonNode second = JSON.readTree(get(location + "/java?page=1&size=1").body()).path("items").path(0);
+        assertEquals("src/Example.java", second.path("path").asString());
+        assertEquals("print", second.path("calls").path(0).path("name").asString());
+        assertProblem(get(location + "/java?size=101"), 400, "invalid_pagination");
+        assertProblem(get(other + "/analyses/" + runId + "/java"), 404, "analysis_not_found");
+    }
+
+    @Test
+    void keepsEarlierImportResultsAvailableWithoutJavaResults() throws Exception {
+        String project = registerAt("https://github.com/user/legacy-project");
+        HttpResponse<String> queued = postTo(project + "/analyses");
+        String location = queued.headers().firstValue("Location").orElseThrow();
+        UUID runId = UUID.fromString(JSON.readTree(queued.body()).path("id").asString());
+        app.getBean(AnalysisRunStore.class).claimNext().orElseThrow();
+        RepositoryMetadata metadata = snapshotFixture().metadata();
+        app.getBean(JdbcTemplate.class).update("""
+                UPDATE analysis_runs SET status = 'SUCCEEDED', finished_at = clock_timestamp(),
+                    analyzer_version = 'repository-import/1', commit_id = ?, metadata = CAST(? AS jsonb)
+                WHERE id = ?
+                """, metadata.commitId(), JSON.writeValueAsString(metadata), runId);
+
+        HttpResponse<String> existing = get(location);
+        assertEquals(200, existing.statusCode());
+        assertEquals(metadata.commitId(), JSON.readTree(existing.body()).path("commitId").asString());
+        assertProblem(get(location + "/java"), 404, "java_source_unavailable");
+    }
+
+    @Test
     @EnabledIfSystemProperty(named = "git.import.live", matches = "true")
-    void publishesMetadataFromAPublicRepositoryToTheApi() throws Exception {
-        String project = registerAt("https://github.com/octocat/Hello-World");
+    void publishesMetadataAndJavaResultsFromAPublicRepositoryToTheApi() throws Exception {
+        String project = registerAt("https://github.com/spring-projects/spring-petclinic");
         HttpResponse<String> queued = postTo(project + "/analyses");
         assertEquals(202, queued.statusCode());
         String location = queued.headers().firstValue("Location").orElseThrow();
@@ -258,6 +313,14 @@ class ProjectApiIT {
         assertTrue(result.path("commitId").asString().matches("[a-f0-9]{40}"));
         assertEquals(result.path("commitId"), result.path("metadata").path("commitId"));
         assertTrue(result.path("metadata").path("fileCount").asInt() > 0);
+
+        HttpResponse<String> source = get(location + "/java");
+        assertEquals(200, source.statusCode());
+        JsonNode page = JSON.readTree(source.body());
+        assertTrue(page.path("summary").path("parsedFiles").asInt() > 0);
+        assertEquals(result.path("metadata").path("languages").path("JAVA").asInt(),
+                page.path("summary").path("discoveredFiles").asInt());
+        assertTrue(page.path("items").values().stream().anyMatch(file -> file.path("calls").size() > 0));
     }
 
     private static String registerAt(String url) throws IOException, InterruptedException {

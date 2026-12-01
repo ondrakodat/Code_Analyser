@@ -11,11 +11,14 @@ class ProjectAnalysisService {
     private final ProjectService projects;
     private final AnalysisRunStore runs;
     private final ImportDestinationPolicy destinations;
+    private final JavaSourceStore javaSources;
 
-    ProjectAnalysisService(ProjectService projects, AnalysisRunStore runs, ImportDestinationPolicy destinations) {
+    ProjectAnalysisService(ProjectService projects, AnalysisRunStore runs, ImportDestinationPolicy destinations,
+                           JavaSourceStore javaSources) {
         this.projects = projects;
         this.runs = runs;
         this.destinations = destinations;
+        this.javaSources = javaSources;
     }
 
     AnalysisRun requestImport(UUID projectId) {
@@ -34,6 +37,15 @@ class ProjectAnalysisService {
         return runs.list(projectId, page, size);
     }
 
+    JavaSourceStore.SourcePage javaSource(UUID projectId, UUID analysisId, int page, int size) {
+        ProjectService.requireValidPage(page, size);
+        get(projectId, analysisId);
+        return javaSources.find(analysisId, page, size).orElseThrow(JavaSourceUnavailableException::new);
+    }
+
     static final class AnalysisNotFoundException extends RuntimeException {
+    }
+
+    static final class JavaSourceUnavailableException extends RuntimeException {
     }
 }

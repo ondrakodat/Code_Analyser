@@ -15,6 +15,6 @@ Set up `.env` as above and run `docker compose up -d --wait db` from the reposit
 
 Flyway applies versioned schema migrations at startup. Hibernate validates the schema before serving requests.
 
-The [project REST API](../docs/api.md) documents registration, listing and lookup. The [repository import API](../docs/imports.md) covers submission, status and results. To run the optional live GitHub checks, add `-Dgit.import.live=true` to the Maven Wrapper `verify` command.
+The [project REST API](../docs/api.md) documents registration, listing and lookup. The [repository import API](../docs/imports.md) covers submission, status and results. The [Java source API](../docs/java-source.md) exposes declarations and call sites. To run the optional live GitHub checks, add `-Dgit.import.live=true` to the Maven Wrapper `verify` command.
 
 See the [backend module responsibilities](../docs/architecture.md#backend-module-responsibilities) and the [initial data model](../docs/data-model.md).

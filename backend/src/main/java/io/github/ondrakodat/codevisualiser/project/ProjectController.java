@@ -68,6 +68,12 @@ class ProjectController {
         return analyses.get(projectId, analysisId);
     }
 
+    @GetMapping("/{projectId}/analyses/{analysisId}/java")
+    JavaSourceStore.SourcePage getJavaSource(@PathVariable UUID projectId, @PathVariable UUID analysisId,
+            @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size) {
+        return analyses.javaSource(projectId, analysisId, page, size);
+    }
+
     @ExceptionHandler(RepositoryUrl.InvalidRepositoryUrlException.class)
     ProblemDetail invalidRepositoryUrl() {
         return problem(HttpStatus.BAD_REQUEST, "invalid_repository_url", "Provide a valid HTTPS repository URL.");
@@ -86,6 +92,12 @@ class ProjectController {
     @ExceptionHandler(ProjectAnalysisService.AnalysisNotFoundException.class)
     ProblemDetail analysisNotFound() {
         return problem(HttpStatus.NOT_FOUND, "analysis_not_found", "The requested analysis does not exist.");
+    }
+
+    @ExceptionHandler(ProjectAnalysisService.JavaSourceUnavailableException.class)
+    ProblemDetail javaSourceUnavailable() {
+        return problem(HttpStatus.NOT_FOUND, "java_source_unavailable",
+                "This analysis run has no stored Java source results.");
     }
 
     @ExceptionHandler(RepositoryImportException.class)

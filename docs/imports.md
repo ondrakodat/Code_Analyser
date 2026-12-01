@@ -27,6 +27,8 @@ Follow the `Location` header with `GET /api/v1/projects/{projectId}/analyses/{an
 
 Language counts are based on file extensions. File detection recognizes Maven POMs, Gradle build and settings files, npm manifests, Dockerfiles and Compose files. The list includes up to 100 safe manifest paths and sets `projectFilesTruncated` if further paths were omitted. The totals cover the whole imported snapshot.
 
+New successful runs also have a [Java source analysis result](java-source.md) under the same run ID.
+
 ## Read history
 
 `GET /api/v1/projects/{projectId}/analyses?page=0&size=20` lists runs by most recent request. It returns the same pagination fields as the project API and gives the status, timestamps and commit of each run. Request an individual run to read its metadata.
