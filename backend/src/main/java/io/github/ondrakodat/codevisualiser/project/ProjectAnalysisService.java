@@ -2,6 +2,7 @@ package io.github.ondrakodat.codevisualiser.project;
 
 import java.util.UUID;
 
+import io.github.ondrakodat.codevisualiser.dependency.DependencyAnalysis;
 import io.github.ondrakodat.codevisualiser.repository.ImportDestinationPolicy;
 import org.springframework.stereotype.Service;
 
@@ -12,13 +13,15 @@ class ProjectAnalysisService {
     private final AnalysisRunStore runs;
     private final ImportDestinationPolicy destinations;
     private final JavaSourceStore javaSources;
+    private final DependencyStore dependencies;
 
     ProjectAnalysisService(ProjectService projects, AnalysisRunStore runs, ImportDestinationPolicy destinations,
-                           JavaSourceStore javaSources) {
+                           JavaSourceStore javaSources, DependencyStore dependencies) {
         this.projects = projects;
         this.runs = runs;
         this.destinations = destinations;
         this.javaSources = javaSources;
+        this.dependencies = dependencies;
     }
 
     AnalysisRun requestImport(UUID projectId) {
@@ -43,9 +46,17 @@ class ProjectAnalysisService {
         return javaSources.find(analysisId, page, size).orElseThrow(JavaSourceUnavailableException::new);
     }
 
+    DependencyAnalysis dependencies(UUID projectId, UUID analysisId) {
+        get(projectId, analysisId);
+        return dependencies.find(analysisId).orElseThrow(DependencyAnalysisUnavailableException::new);
+    }
+
     static final class AnalysisNotFoundException extends RuntimeException {
     }
 
     static final class JavaSourceUnavailableException extends RuntimeException {
+    }
+
+    static final class DependencyAnalysisUnavailableException extends RuntimeException {
     }
 }

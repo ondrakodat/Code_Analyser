@@ -3,6 +3,7 @@ package io.github.ondrakodat.codevisualiser.project;
 import java.net.URI;
 import java.util.UUID;
 
+import io.github.ondrakodat.codevisualiser.dependency.DependencyAnalysis;
 import io.github.ondrakodat.codevisualiser.project.ProjectService.ProjectDetails;
 import io.github.ondrakodat.codevisualiser.project.ProjectService.ProjectPage;
 import io.github.ondrakodat.codevisualiser.repository.RepositoryImportException;
@@ -74,6 +75,11 @@ class ProjectController {
         return analyses.javaSource(projectId, analysisId, page, size);
     }
 
+    @GetMapping("/{projectId}/analyses/{analysisId}/dependencies")
+    DependencyAnalysis getDependencies(@PathVariable UUID projectId, @PathVariable UUID analysisId) {
+        return analyses.dependencies(projectId, analysisId);
+    }
+
     @ExceptionHandler(RepositoryUrl.InvalidRepositoryUrlException.class)
     ProblemDetail invalidRepositoryUrl() {
         return problem(HttpStatus.BAD_REQUEST, "invalid_repository_url", "Provide a valid HTTPS repository URL.");
@@ -98,6 +104,12 @@ class ProjectController {
     ProblemDetail javaSourceUnavailable() {
         return problem(HttpStatus.NOT_FOUND, "java_source_unavailable",
                 "This analysis run has no stored Java source results.");
+    }
+
+    @ExceptionHandler(ProjectAnalysisService.DependencyAnalysisUnavailableException.class)
+    ProblemDetail dependencyAnalysisUnavailable() {
+        return problem(HttpStatus.NOT_FOUND, "dependency_analysis_unavailable",
+                "This analysis run has no stored dependency results.");
     }
 
     @ExceptionHandler(RepositoryImportException.class)

@@ -76,8 +76,9 @@ class ProjectApiIT {
 
     @BeforeEach
     void clearProjects() {
-        app.getBean(JdbcTemplate.class)
-                .execute("TRUNCATE TABLE java_source_files, java_source_analyses, analysis_runs, projects");
+        app.getBean(JdbcTemplate.class).execute("""
+                TRUNCATE TABLE dependency_analyses, java_source_files, java_source_analyses, analysis_runs, projects
+                """);
     }
 
     @Test
@@ -203,7 +204,7 @@ class ProjectApiIT {
     }
 
     @Test
-    void rollsBackTheRunWhenJavaResultsCannotBeStored() {
+    void rollsBackTheRunWhenOneOfItsResultsCannotBeStored() {
         ProjectService projects = app.getBean(ProjectService.class);
         AnalysisRunStore runs = app.getBean(AnalysisRunStore.class);
         JavaSourceStore javaSources = app.getBean(JavaSourceStore.class);
@@ -220,9 +221,15 @@ class ProjectApiIT {
         assertEquals(AnalysisRun.Status.RUNNING, runs.find(project.id(), queued.id()).orElseThrow().status());
         assertTrue(javaSources.find(queued.id(), 0, 1).isEmpty());
 
+        var noGraph = new RepositorySnapshot(valid.metadata(), valid.javaSource(), null);
+        assertThrows(DataIntegrityViolationException.class, () -> runs.succeed(queued.id(), noGraph));
+        assertEquals(AnalysisRun.Status.RUNNING, runs.find(project.id(), queued.id()).orElseThrow().status());
+        assertTrue(javaSources.find(queued.id(), 0, 1).isEmpty());
+
         runs.succeed(queued.id(), valid);
         assertEquals(AnalysisRun.Status.SUCCEEDED, runs.find(project.id(), queued.id()).orElseThrow().status());
         assertEquals(valid.javaSource().files(), javaSources.find(queued.id(), 0, 1).orElseThrow().items());
+        assertEquals(valid.dependencies(), app.getBean(DependencyStore.class).find(queued.id()).orElseThrow());
     }
 
     @Test
@@ -298,6 +305,36 @@ class ProjectApiIT {
         assertEquals(200, existing.statusCode());
         assertEquals(metadata.commitId(), JSON.readTree(existing.body()).path("commitId").asString());
         assertProblem(get(location + "/java"), 404, "java_source_unavailable");
+        assertProblem(get(location + "/dependencies"), 404, "dependency_analysis_unavailable");
+    }
+
+    @Test
+    void exposesAnAnalysisDependencyGraphWithinTheOwningProject() throws Exception {
+        String project = registerAt("https://github.com/user/dependencies");
+        String other = registerAt("https://github.com/user/other-dependencies");
+        HttpResponse<String> queued = postTo(project + "/analyses");
+        String location = queued.headers().firstValue("Location").orElseThrow();
+        UUID runId = UUID.fromString(JSON.readTree(queued.body()).path("id").asString());
+        assertProblem(get(location + "/dependencies"), 404, "dependency_analysis_unavailable");
+        AnalysisRunStore runs = app.getBean(AnalysisRunStore.class);
+        runs.claimNext().orElseThrow();
+        var snapshot = snapshotFixture();
+        var from = new DependencyAnalysis.Module("maven:a/pom.xml", DependencyAnalysis.BuildTool.MAVEN,
+                "a", "a/pom.xml", "fixture", "a", "1.0");
+        var to = new DependencyAnalysis.Module("maven:b/pom.xml", DependencyAnalysis.BuildTool.MAVEN,
+                "b", "b/pom.xml", "fixture", "b", "1.0");
+        var forward = new DependencyAnalysis.Dependency(from.id(), to.id(), DependencyAnalysis.TargetKind.INTERNAL,
+                "fixture", "b", "1.0", DependencyAnalysis.VersionSource.DECLARED, "compile", null, false, "jar", null);
+        var backward = new DependencyAnalysis.Dependency(to.id(), from.id(), DependencyAnalysis.TargetKind.INTERNAL,
+                "fixture", "a", "1.0", DependencyAnalysis.VersionSource.DECLARED, "compile", null, false, "jar", null);
+        var graph = new DependencyAnalysis(new DependencyAnalysis.Coverage(2, 2, 0, 0, false),
+                List.of(from, to), List.of(forward, backward), List.of(), List.of(List.of(from.id(), to.id())));
+        runs.succeed(runId, new RepositorySnapshot(snapshot.metadata(), snapshot.javaSource(), graph));
+
+        HttpResponse<String> response = get(location + "/dependencies");
+        assertEquals(200, response.statusCode());
+        assertEquals(JSON.valueToTree(graph), JSON.readTree(response.body()));
+        assertProblem(get(other + "/analyses/" + runId + "/dependencies"), 404, "analysis_not_found");
     }
 
     @Test
@@ -323,6 +360,12 @@ class ProjectApiIT {
         assertEquals(result.path("metadata").path("languages").path("JAVA").asInt(),
                 page.path("summary").path("discoveredFiles").asInt());
         assertTrue(page.path("items").values().stream().anyMatch(file -> file.path("calls").size() > 0));
+        HttpResponse<String> dependencyResponse = get(location + "/dependencies");
+        assertEquals(200, dependencyResponse.statusCode());
+        JsonNode graph = JSON.readTree(dependencyResponse.body());
+        assertTrue(graph.path("modules").values().stream().anyMatch(module -> module.path("tool").asString().equals("MAVEN")));
+        assertTrue(graph.path("dependencies").values().stream().anyMatch(edge ->
+                edge.path("group").asString("").equals("org.springframework.boot")));
     }
 
     private static String registerAt(String url) throws IOException, InterruptedException {
