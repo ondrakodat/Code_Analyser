@@ -570,11 +570,11 @@ Do not implement every module in one step.
 
 ### PHASE 0 – Project Foundation
 
-- [ ] Inspect development environment.
-- [ ] Establish repository structure.
+- [x] Inspect development environment.
+- [x] Establish repository structure.
 - [ ] Define architecture.
 - [ ] Define module responsibilities.
-- [ ] Establish coding standards.
+- [x] Establish coding standards.
 - [ ] Prepare technical documentation.
 - [ ] Define initial data model.
 - [ ] Document security boundaries.
@@ -734,7 +734,7 @@ The first release should prioritize correctness and explainability over the numb
 
 Follow these rules throughout development:
 
-1. Read the entire TODO.md before making changes.
+1. Read the entire TODO.txt before making changes.
 2. Inspect the existing repository before creating files.
 3. Do not overwrite existing working code without understanding its purpose.
 4. Work on one development phase at a time.
@@ -745,7 +745,7 @@ Follow these rules throughout development:
 9. Write automated tests for important functionality.
 10. Verify compilation and tests after changes.
 11. Document architectural decisions.
-12. Update TODO.md after completing tasks.
+12. Update TODO.txt after completing tasks.
 13. Never claim a task is complete without verification.
 14. Report unresolved problems and technical limitations.
 15. Treat all imported repositories as untrusted input.
@@ -764,7 +764,7 @@ For every phase:
 5. Test.
 6. Verify.
 7. Document.
-8. Update TODO.md.
+8. Update TODO.txt.
 9. Provide an implementation report.
 
 Start with PHASE 0 only.

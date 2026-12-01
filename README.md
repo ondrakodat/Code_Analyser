@@ -1,0 +1,14 @@
+# Code Visualiser
+
+Code Visualiser turns a Git repository into a navigable map of its source code and dependencies. Its technical report will describe the project's architecture, relevant quality findings and infrastructure requirements with evidence and assumptions.
+
+## Repository layout
+
+| Path | Purpose |
+| --- | --- |
+| [backend/](backend/) | Java 25, Spring Boot and Maven application |
+| [frontend/](frontend/) | Vue 3, TypeScript and Vite application |
+| [docs/](docs/) | Development setup and technical decisions |
+| [TODO.txt](TODO.txt) | Product specification and phase checklist |
+
+Start with the [development guide](docs/development.md) for tool requirements and project conventions. The repository currently contains the Phase 0 foundation. Build and startup commands become available in their respective implementation phases.
