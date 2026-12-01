@@ -9,13 +9,13 @@ Checked on 2026-12-01 in the Windows PowerShell workspace. Run the same commands
 | PowerShell | `$PSVersionTable.PSVersion` | 7.6.9 |
 | Git | `git --version` | 2.56.0.windows.2 |
 | Java 25 JDK | `java -version` and `javac -version` | Eclipse Temurin 25.0.5 |
-| Maven | `mvn --version` | `mvn` unavailable on `PATH`. Phase 1 should provide a Maven Wrapper. |
+| Maven | `mvn --version` | `mvn` unavailable on `PATH`. Use the checked-in wrapper in `backend/`. |
 | Node.js and npm | `node --version` and `npm --version` | Node.js 24.22.3 and npm 11.19.1 |
 | Docker and Compose | `docker --version` and `docker compose version` | Docker 29.9.3 and Compose 5.7.1 |
 | Docker engine | `docker info --format '{{.ServerVersion}}'` | Docker Desktop Linux engine 29.9.3. Access was verified outside the restricted sandbox. |
 | PostgreSQL client | `psql --version` | `psql` unavailable on `PATH`. The planned development database runs via Compose. |
 
-Phase 1 will require Java 25 and a Docker engine accessible to the development shell for Compose and Testcontainers. The Maven Wrapper will pin Maven and expose the same build entry point on Windows and Unix. Node.js and npm are required when frontend development begins.
+Backend development requires Java 25. The Maven Wrapper exposes the same build entry point on Windows and Unix. Use a Docker engine accessible to the development shell for Compose and Testcontainers. Node.js and npm are required when frontend development begins. [Backend build instructions](../backend/README.md)
 
 ## Conventions
 

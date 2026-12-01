@@ -581,8 +581,8 @@ Do not implement every module in one step.
 
 ### PHASE 1 – Backend Foundation
 
-- [ ] Create Spring Boot backend.
-- [ ] Configure Maven.
+- [x] Create Spring Boot backend.
+- [x] Configure Maven.
 - [ ] Configure PostgreSQL.
 - [ ] Implement basic project management.
 - [ ] Create REST API.
