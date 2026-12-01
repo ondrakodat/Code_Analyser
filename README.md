@@ -11,4 +11,4 @@ Code Visualiser turns a Git repository into a navigable map of its source code a
 | [docs/](docs/) | Development setup and technical decisions |
 | [TODO.txt](TODO.txt) | Product specification and phase checklist |
 
-Start with the [development guide](docs/development.md) for tool requirements and project conventions. The repository currently contains the Phase 0 foundation. Build and startup commands become available in their respective implementation phases.
+Start with the [development guide](docs/development.md) for tool requirements and project conventions. See the [architecture](docs/architecture.md) and [initial data model](docs/data-model.md) for backend responsibilities and persistence. The repository currently contains the Phase 0 foundation. Build and startup commands become available in their respective implementation phases.

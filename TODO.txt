@@ -572,11 +572,11 @@ Do not implement every module in one step.
 
 - [x] Inspect development environment.
 - [x] Establish repository structure.
-- [ ] Define architecture.
-- [ ] Define module responsibilities.
+- [x] Define architecture.
+- [x] Define module responsibilities.
 - [x] Establish coding standards.
 - [ ] Prepare technical documentation.
-- [ ] Define initial data model.
+- [x] Define initial data model.
 - [ ] Document security boundaries.
 
 ### PHASE 1 – Backend Foundation
