@@ -12,3 +12,7 @@ spring:
 
 server:
   address: ${SERVER_ADDRESS:127.0.0.1}
+
+code-visualiser:
+  import:
+    allowed-hosts: ${IMPORT_ALLOWED_HOSTS:github.com}
