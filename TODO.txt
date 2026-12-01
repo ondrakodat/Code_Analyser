@@ -627,7 +627,7 @@ Do not implement every module in one step.
 - [x] Identify controllers.
 - [x] Identify services.
 - [x] Identify repositories.
-- [ ] Detect REST endpoints.
+- [x] Detect REST endpoints.
 - [x] Identify entities.
 - [ ] Generate architecture model.
 - [ ] Implement architectural quality checks.

@@ -46,6 +46,7 @@ import com.github.javaparser.ast.type.PrimitiveType;
 import com.github.javaparser.ast.type.Type;
 import com.github.javaparser.ast.type.WildcardType;
 
+import io.github.ondrakodat.codevisualiser.architecture.SpringMappings;
 import io.github.ondrakodat.codevisualiser.source.JavaSourceFile.Callable;
 import io.github.ondrakodat.codevisualiser.source.JavaSourceFile.CallableKind;
 import io.github.ondrakodat.codevisualiser.source.JavaSourceFile.CallSite;
@@ -70,27 +71,27 @@ public final class JavaSourceAnalyzer {
 
     public Result analyze(String path, byte[] input) {
         if (input.length > MAX_FILE_BYTES) {
-            return new Result(Status.LIMIT_EXCEEDED, null);
+            return new Result(Status.LIMIT_EXCEEDED);
         }
         try {
             String source = StandardCharsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(input)).toString();
             ParseResult<CompilationUnit> parsed = parser.parse(source);
             if (!parsed.isSuccessful()) {
-                return new Result(Status.INVALID_SOURCE, null);
+                return new Result(Status.INVALID_SOURCE);
             }
             CompilationUnit unit = parsed.getResult().orElseThrow();
             if (unit.stream().limit(MAX_AST_NODES + 1L).count() > MAX_AST_NODES) {
-                return new Result(Status.LIMIT_EXCEEDED, null);
+                return new Result(Status.LIMIT_EXCEEDED);
             }
             JavaSourceFile file = describe(path, unit);
             int elements = file.imports().size() + file.types().size() + file.calls().size()
                     + file.types().stream().mapToInt(type -> type.fields().size() + type.callables().size()).sum();
             return elements > MAX_RECORDED_ELEMENTS
-                    ? new Result(Status.LIMIT_EXCEEDED, null) : new Result(Status.PARSED, file);
+                    ? new Result(Status.LIMIT_EXCEEDED) : new Result(Status.PARSED, file, SpringMappings.extract(file, unit));
         } catch (CharacterCodingException exception) {
-            return new Result(Status.INVALID_SOURCE, null);
+            return new Result(Status.INVALID_SOURCE);
         } catch (SymbolTooLongException | StackOverflowError exception) {
-            return new Result(Status.LIMIT_EXCEEDED, null);
+            return new Result(Status.LIMIT_EXCEEDED);
         }
     }
 
@@ -248,7 +249,10 @@ public final class JavaSourceAnalyzer {
 
     public enum Status { PARSED, INVALID_SOURCE, LIMIT_EXCEEDED }
 
-    public record Result(Status status, JavaSourceFile file) {
+    public record Result(Status status, JavaSourceFile file, SpringMappings.Result springMappings) {
+        private Result(Status status) {
+            this(status, null, null);
+        }
     }
 
     private static final class SymbolTooLongException extends RuntimeException {
