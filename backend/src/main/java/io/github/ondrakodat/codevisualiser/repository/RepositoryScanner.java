@@ -2,6 +2,7 @@ package io.github.ondrakodat.codevisualiser.repository;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Locale;
@@ -11,6 +12,8 @@ import java.util.regex.Pattern;
 import io.github.ondrakodat.codevisualiser.repository.RepositoryMetadata.Language;
 import io.github.ondrakodat.codevisualiser.repository.RepositoryMetadata.ProjectFile;
 import io.github.ondrakodat.codevisualiser.repository.RepositoryMetadata.ProjectFileKind;
+import io.github.ondrakodat.codevisualiser.source.JavaSnapshotAnalyzer;
+import io.github.ondrakodat.codevisualiser.source.JavaSourceAnalyzer;
 import org.eclipse.jgit.lib.Constants;
 import org.eclipse.jgit.lib.FileMode;
 import org.eclipse.jgit.lib.ObjectId;
@@ -48,7 +51,7 @@ final class RepositoryScanner {
     private RepositoryScanner() {
     }
 
-    static RepositoryMetadata scan(Repository repository, ObjectId commit, String defaultBranch, ImportBudget budget)
+    static RepositorySnapshot scan(Repository repository, ObjectId commit, String defaultBranch, ImportBudget budget)
             throws IOException {
         int entries = 0;
         int files = 0;
@@ -56,6 +59,7 @@ final class RepositoryScanner {
         Map<Language, Integer> languages = new EnumMap<>(Language.class);
         Map<ProjectFileKind, Integer> projectFileCounts = new EnumMap<>(ProjectFileKind.class);
         List<ProjectFile> projectFiles = new ArrayList<>();
+        JavaSnapshotAnalyzer javaSource = new JavaSnapshotAnalyzer();
         try (RevWalk revisions = new RevWalk(repository);
              TreeWalk tree = new TreeWalk(repository);
              ObjectReader objects = repository.newObjectReader()) {
@@ -73,37 +77,50 @@ final class RepositoryScanner {
                 if (mode != FileMode.REGULAR_FILE && mode != FileMode.EXECUTABLE_FILE) {
                     continue;
                 }
-                bytes += objects.getObjectSize(tree.getObjectId(0), Constants.OBJ_BLOB);
+                ObjectId objectId = tree.getObjectId(0);
+                long blobSize = objects.getObjectSize(objectId, Constants.OBJ_BLOB);
+                bytes += blobSize;
                 if (++files > MAX_FILES || bytes > MAX_SNAPSHOT_BYTES) {
                     throw new RepositoryImportException(IMPORT_LIMIT_EXCEEDED);
                 }
-                classify(tree.getPathString(), languages, projectFileCounts, projectFiles);
+                String path = tree.getPathString();
+                Language language = classify(path, languages, projectFileCounts, projectFiles);
+                if (language == Language.JAVA) {
+                    javaSource.visit(safeDisplayPath(path) ? path : null, blobSize, () -> objects
+                            .open(objectId, Constants.OBJ_BLOB).getCachedBytes(JavaSourceAnalyzer.MAX_FILE_BYTES));
+                }
             }
         }
         budget.requireTime();
         int classifiedFiles = projectFileCounts.values().stream().mapToInt(Integer::intValue).sum();
-        return new RepositoryMetadata(commit.name(), defaultBranch, files, bytes, languages, projectFileCounts,
+        var metadata = new RepositoryMetadata(commit.name(), defaultBranch, files, bytes, languages, projectFileCounts,
                 projectFiles, classifiedFiles > projectFiles.size());
+        return new RepositorySnapshot(metadata, javaSource.finish());
     }
 
-    private static void classify(String path, Map<Language, Integer> languages,
-                                 Map<ProjectFileKind, Integer> projectFileCounts, List<ProjectFile> projectFiles) {
+    private static Language classify(String path, Map<Language, Integer> languages,
+                                     Map<ProjectFileKind, Integer> projectFileCounts, List<ProjectFile> projectFiles) {
         String name = path.substring(path.lastIndexOf('/') + 1);
         ProjectFileKind kind = classifyProjectFile(name);
         if (kind != null) {
             projectFileCounts.merge(kind, 1, Integer::sum);
-            if (projectFiles.size() < MAX_PROJECT_FILES && SAFE_DISPLAY_PATH.matcher(path).matches()) {
+            if (projectFiles.size() < MAX_PROJECT_FILES && safeDisplayPath(path)) {
                 projectFiles.add(new ProjectFile(kind, path));
             }
-            return;
+            return null;
         }
         int extension = name.lastIndexOf('.');
-        if (extension > 0) {
-            Language language = LANGUAGES.get(name.substring(extension + 1).toLowerCase(Locale.ROOT));
-            if (language != null) {
-                languages.merge(language, 1, Integer::sum);
-            }
+        Language language = extension > 0
+                ? LANGUAGES.get(name.substring(extension + 1).toLowerCase(Locale.ROOT)) : null;
+        if (language != null) {
+            languages.merge(language, 1, Integer::sum);
         }
+        return language;
+    }
+
+    private static boolean safeDisplayPath(String path) {
+        return SAFE_DISPLAY_PATH.matcher(path).matches() && !path.startsWith("/")
+                && Arrays.stream(path.split("/")).noneMatch(part -> part.equals(".") || part.equals(".."));
     }
 
     private static ProjectFileKind classifyProjectFile(String name) {

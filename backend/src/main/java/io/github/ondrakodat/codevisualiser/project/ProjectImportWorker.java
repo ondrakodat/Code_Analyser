@@ -34,7 +34,7 @@ class ProjectImportWorker {
     private void runImport(AnalysisRunStore.ClaimedImport run) {
         RepositoryMetadata metadata;
         try {
-            metadata = importer.importRepository(run.repositoryUrl());
+            metadata = importer.importRepository(run.repositoryUrl()).metadata();
         } catch (RepositoryImportException exception) {
             runs.fail(run.id(), exception.code().name().toLowerCase(Locale.ROOT));
             return;

@@ -42,7 +42,7 @@ public class RepositoryImporter {
         this.policy = policy;
     }
 
-    public RepositoryMetadata importRepository(String repositoryUrl) {
+    public RepositorySnapshot importRepository(String repositoryUrl) {
         URI uri = policy.requireAllowedUrl(repositoryUrl);
         ImportBudget budget = new ImportBudget();
         try (ImportWorkspace workspace = new ImportWorkspace();

@@ -31,8 +31,11 @@ class RepositoryScannerTest {
             repository.create(true);
             byte[] data = "data".getBytes(StandardCharsets.UTF_8);
             ObjectId blob = objects.insert(Constants.OBJ_BLOB, data);
+            byte[] javaSource = "package fixture; class Main { void run() { task(); } }"
+                    .getBytes(StandardCharsets.UTF_8);
+            ObjectId sourceBlob = objects.insert(Constants.OBJ_BLOB, javaSource);
             TreeFormatter module = new TreeFormatter();
-            module.append("Main.java", FileMode.REGULAR_FILE, blob);
+            module.append("Main.java", FileMode.REGULAR_FILE, sourceBlob);
             module.append("dev.sh", FileMode.EXECUTABLE_FILE, blob);
             module.append("pom.xml", FileMode.REGULAR_FILE, blob);
 
@@ -47,11 +50,12 @@ class RepositoryScannerTest {
             root.append("settings.gradle", FileMode.REGULAR_FILE, blob);
             ObjectId commit = insertCommit(objects, root);
 
-            RepositoryMetadata metadata = RepositoryScanner.scan(repository, commit, "main", new ImportBudget());
+            RepositorySnapshot snapshot = RepositoryScanner.scan(repository, commit, "main", new ImportBudget());
+            RepositoryMetadata metadata = snapshot.metadata();
             assertEquals(commit.name(), metadata.commitId());
             assertEquals("main", metadata.defaultBranch());
             assertEquals(8, metadata.fileCount());
-            assertEquals(8L * data.length, metadata.totalFileBytes());
+            assertEquals(7L * data.length + javaSource.length, metadata.totalFileBytes());
             assertEquals(Map.of(Language.JAVA, 1, Language.SHELL, 1), metadata.languages());
             assertEquals(Map.of(ProjectFileKind.MAVEN, 1, ProjectFileKind.GRADLE_BUILD, 1,
                     ProjectFileKind.GRADLE_SETTINGS, 1, ProjectFileKind.NPM, 1, ProjectFileKind.DOCKERFILE, 1,
@@ -59,6 +63,11 @@ class RepositoryScannerTest {
             assertTrue(metadata.projectFiles().contains(new RepositoryMetadata.ProjectFile(
                     ProjectFileKind.MAVEN, "app/pom.xml")));
             assertFalse(metadata.projectFilesTruncated());
+            assertEquals(1, snapshot.javaSource().summary().parsedFiles());
+            var file = snapshot.javaSource().files().getFirst();
+            assertEquals("app/Main.java", file.path());
+            assertEquals("fixture", file.packageName());
+            assertEquals("task", file.calls().getFirst().name());
         }
     }
 
@@ -79,7 +88,7 @@ class RepositoryScannerTest {
             }
 
             ObjectId commit = insertCommit(objects, root);
-            RepositoryMetadata result = RepositoryScanner.scan(repository, commit, null, new ImportBudget());
+            RepositoryMetadata result = RepositoryScanner.scan(repository, commit, null, new ImportBudget()).metadata();
             assertEquals(modules, result.projectFileCounts().get(ProjectFileKind.MAVEN));
             assertEquals(RepositoryScanner.MAX_PROJECT_FILES, result.projectFiles().size());
             assertTrue(result.projectFilesTruncated());
