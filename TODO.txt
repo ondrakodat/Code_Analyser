@@ -584,9 +584,9 @@ Do not implement every module in one step.
 - [x] Create Spring Boot backend.
 - [x] Configure Maven.
 - [x] Configure PostgreSQL.
-- [ ] Implement basic project management.
-- [ ] Create REST API.
-- [ ] Add automated tests.
+- [x] Implement basic project management.
+- [x] Create REST API.
+- [x] Add automated tests.
 - [ ] Prepare Docker configuration.
 
 ### PHASE 2 – Git Repository Import

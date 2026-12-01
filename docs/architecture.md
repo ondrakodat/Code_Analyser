@@ -31,7 +31,7 @@ Keep controllers thin and place orchestration and transaction boundaries in appl
 
 ## REST API
 
-Phase 1 will define the `GET /api/v1/projects`, `POST /api/v1/projects` and `GET /api/v1/projects/{projectId}` contracts. Project registration stores metadata. Phase 2 will introduce submission and lookup of analysis runs under `/api/v1/projects/{projectId}/analyses` and return a run identifier for status polling.
+Phase 1 exposes `GET /api/v1/projects`, `POST /api/v1/projects` and `GET /api/v1/projects/{projectId}`. Project registration stores metadata. Phase 2 will introduce submission and lookup of analysis runs under `/api/v1/projects/{projectId}/analyses` and return a run identifier for status polling. [Project REST API](api.md)
 
 Document request and response schemas, error codes and examples as each endpoint is implemented. Use DTOs at the API boundary. Bound list sizes and add graph filters and pagination when graph reads are introduced. A graph response should allow the client to identify a node and its relationship types without downloading the repository contents.
 

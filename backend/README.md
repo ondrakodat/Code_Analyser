@@ -8,4 +8,6 @@ Copy the root `.env.example` to `.env`, choose a local `DB_PASSWORD` and run `do
 
 Flyway applies versioned schema migrations at startup. Hibernate validates the schema before serving requests.
 
+The [project REST API](../docs/api.md) documents registration, listing and lookup.
+
 See the [backend module responsibilities](../docs/architecture.md#backend-module-responsibilities) and the [initial data model](../docs/data-model.md).
