@@ -2,6 +2,7 @@ package io.github.ondrakodat.codevisualiser.project;
 
 import java.util.UUID;
 
+import io.github.ondrakodat.codevisualiser.architecture.ArchitectureAnalysis;
 import io.github.ondrakodat.codevisualiser.dependency.DependencyAnalysis;
 import io.github.ondrakodat.codevisualiser.repository.ImportDestinationPolicy;
 import org.springframework.stereotype.Service;
@@ -14,14 +15,16 @@ class ProjectAnalysisService {
     private final ImportDestinationPolicy destinations;
     private final JavaSourceStore javaSources;
     private final DependencyStore dependencies;
+    private final ArchitectureStore architectures;
 
     ProjectAnalysisService(ProjectService projects, AnalysisRunStore runs, ImportDestinationPolicy destinations,
-                           JavaSourceStore javaSources, DependencyStore dependencies) {
+                           JavaSourceStore javaSources, DependencyStore dependencies, ArchitectureStore architectures) {
         this.projects = projects;
         this.runs = runs;
         this.destinations = destinations;
         this.javaSources = javaSources;
         this.dependencies = dependencies;
+        this.architectures = architectures;
     }
 
     AnalysisRun requestImport(UUID projectId) {
@@ -51,6 +54,11 @@ class ProjectAnalysisService {
         return dependencies.find(analysisId).orElseThrow(DependencyAnalysisUnavailableException::new);
     }
 
+    ArchitectureAnalysis architecture(UUID projectId, UUID analysisId) {
+        get(projectId, analysisId);
+        return architectures.find(analysisId).orElseThrow(ArchitectureUnavailableException::new);
+    }
+
     static final class AnalysisNotFoundException extends RuntimeException {
     }
 
@@ -58,5 +66,8 @@ class ProjectAnalysisService {
     }
 
     static final class DependencyAnalysisUnavailableException extends RuntimeException {
+    }
+
+    static final class ArchitectureUnavailableException extends RuntimeException {
     }
 }

@@ -78,7 +78,8 @@ class ProjectApiIT {
     @BeforeEach
     void clearProjects() {
         app.getBean(JdbcTemplate.class).execute("""
-                TRUNCATE TABLE dependency_analyses, java_source_files, java_source_analyses, analysis_runs, projects
+                TRUNCATE TABLE architecture_analyses, dependency_analyses, java_source_files,
+                    java_source_analyses, analysis_runs, projects
                 """);
     }
 
@@ -227,10 +228,17 @@ class ProjectApiIT {
         assertEquals(AnalysisRun.Status.RUNNING, runs.find(project.id(), queued.id()).orElseThrow().status());
         assertTrue(javaSources.find(queued.id(), 0, 1).isEmpty());
 
+        var noArchitecture = new RepositorySnapshot(valid.metadata(), valid.javaSource(), valid.dependencies(), null);
+        assertThrows(DataIntegrityViolationException.class, () -> runs.succeed(queued.id(), noArchitecture));
+        assertEquals(AnalysisRun.Status.RUNNING, runs.find(project.id(), queued.id()).orElseThrow().status());
+        assertTrue(javaSources.find(queued.id(), 0, 1).isEmpty());
+        assertTrue(app.getBean(DependencyStore.class).find(queued.id()).isEmpty());
+
         runs.succeed(queued.id(), valid);
         assertEquals(AnalysisRun.Status.SUCCEEDED, runs.find(project.id(), queued.id()).orElseThrow().status());
         assertEquals(valid.javaSource().files(), javaSources.find(queued.id(), 0, 1).orElseThrow().items());
         assertEquals(valid.dependencies(), app.getBean(DependencyStore.class).find(queued.id()).orElseThrow());
+        assertEquals(valid.architecture(), app.getBean(ArchitectureStore.class).find(queued.id()).orElseThrow());
     }
 
     @Test
@@ -308,6 +316,7 @@ class ProjectApiIT {
         assertEquals(metadata.commitId(), JSON.readTree(existing.body()).path("commitId").asString());
         assertProblem(get(location + "/java"), 404, "java_source_unavailable");
         assertProblem(get(location + "/dependencies"), 404, "dependency_analysis_unavailable");
+        assertProblem(get(location + "/architecture"), 404, "architecture_unavailable");
     }
 
     @Test
@@ -341,6 +350,41 @@ class ProjectApiIT {
     }
 
     @Test
+    void exposesTheArchitectureModelWithinTheOwningProject() throws Exception {
+        String project = registerAt("https://github.com/user/architecture");
+        String other = registerAt("https://github.com/user/other-architecture");
+        HttpResponse<String> queued = postTo(project + "/analyses");
+        assertEquals(202, queued.statusCode());
+        String location = queued.headers().firstValue("Location").orElseThrow();
+        UUID runId = UUID.fromString(JSON.readTree(queued.body()).path("id").asString());
+        assertProblem(get(location + "/architecture"), 404, "architecture_unavailable");
+        AnalysisRunStore runs = app.getBean(AnalysisRunStore.class);
+        runs.claimNext().orElseThrow();
+
+        var parsed = new JavaSourceAnalyzer().analyze("src/main/java/Orders.java", """
+                package fixture;
+                import org.springframework.beans.factory.annotation.Autowired;
+                import org.springframework.web.bind.annotation.*;
+                @RestController class Orders {
+                    @Autowired Object dependency;
+                    @PostMapping("/orders") void add() {}
+                }
+                """.getBytes(StandardCharsets.UTF_8));
+        var source = new JavaSourceAnalysis(new JavaSourceAnalysis.Summary(1, 1, 0, 0, true), List.of(parsed.file()));
+        var architecture = ArchitectureAnalyzer.analyze(source, parsed.springMappings().endpoints(), false);
+        var fixture = snapshotFixture();
+        runs.succeed(runId, new RepositorySnapshot(fixture.metadata(), source, fixture.dependencies(), architecture));
+
+        HttpResponse<String> response = get(location + "/architecture");
+        assertEquals(200, response.statusCode());
+        JsonNode result = JSON.readTree(response.body());
+        assertEquals(JSON.valueToTree(architecture), result);
+        assertEquals("/orders", result.path("endpoints").path(0).path("path").asString());
+        assertEquals("FIELD_INJECTION", result.path("findings").path(0).path("code").asString());
+        assertProblem(get(other + "/analyses/" + runId + "/architecture"), 404, "analysis_not_found");
+    }
+
+    @Test
     @EnabledIfSystemProperty(named = "git.import.live", matches = "true")
     void publishesMetadataAndJavaResultsFromAPublicRepositoryToTheApi() throws Exception {
         String project = registerAt("https://github.com/spring-projects/spring-petclinic");
@@ -369,6 +413,14 @@ class ProjectApiIT {
         assertTrue(graph.path("modules").values().stream().anyMatch(module -> module.path("tool").asString().equals("MAVEN")));
         assertTrue(graph.path("dependencies").values().stream().anyMatch(edge ->
                 edge.path("group").asString("").equals("org.springframework.boot")));
+        HttpResponse<String> architectureResponse = get(location + "/architecture");
+        assertEquals(200, architectureResponse.statusCode());
+        JsonNode architecture = JSON.readTree(architectureResponse.body());
+        List<String> layers = architecture.path("components").values().stream()
+                .map(component -> component.path("layer").asString()).toList();
+        assertTrue(layers.containsAll(List.of("CONTROLLER", "REPOSITORY", "ENTITY", "CONFIGURATION")));
+        assertTrue(architecture.path("endpoints").values().stream().anyMatch(endpoint ->
+                endpoint.path("method").asString().equals("GET") && !endpoint.path("path").isNull()));
     }
 
     private static String registerAt(String url) throws IOException, InterruptedException {

@@ -14,4 +14,4 @@ Code Visualiser turns a Git repository into a navigable map of its source code a
 
 Start with the [development guide](docs/development.md) for tool requirements and project conventions. See the [architecture](docs/architecture.md) and [initial data model](docs/data-model.md) for backend responsibilities and persistence. The [security boundaries](docs/security.md) define constraints for repository import and runtime profiling.
 
-The backend registers projects, imports public Git repositories, analyzes Java source and builds Maven and Gradle dependency graphs. PostgreSQL retains import history and analysis results. See the [startup instructions](backend/README.md), [repository import API](docs/imports.md), [Java source results](docs/java-source.md) and [dependency graph](docs/dependencies.md).
+The backend registers projects, imports public Git repositories and analyzes Java source, build dependencies and Spring architecture. PostgreSQL retains import history and analysis results. See the [startup instructions](backend/README.md), [repository import API](docs/imports.md) and [architecture model](docs/architecture-analysis.md).

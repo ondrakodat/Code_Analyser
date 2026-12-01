@@ -12,7 +12,7 @@ The initial backend is a single Spring Boot application with feature packages in
 | Repository engine | Validate remote repository URLs, acquire bounded snapshots, discover files and release temporary storage. |
 | Source analysis | Extract Java declarations and syntactic call sites from Git blobs and report source coverage. |
 | Dependency analysis | Read Maven and Gradle declarations, match internal modules and identify cyclic dependencies. |
-| Architecture analysis | Classify application layers, detect architectural patterns and produce evidence for quality findings. |
+| Architecture analysis | Classify Java layers, detect Spring HTTP mappings and produce a type model with evidence for quality findings. |
 | Execution flow | Build possible call chains and trace entry points. Track whether each relationship is static, inferred or runtime-confirmed. |
 | Infrastructure analysis | Detect deployable components, supporting services and resource settings from configuration files. |
 | Resource estimation | Estimate resource ranges by workload scenario, recording confidence, evidence, assumptions and missing information. |
@@ -31,7 +31,7 @@ Keep controllers thin and place orchestration and transaction boundaries in appl
 
 ## REST API
 
-Project registration, listing and lookup are exposed under `/api/v1/projects`. Submit and read an asynchronous import through `/api/v1/projects/{projectId}/analyses`. Submissions return the new run's status URL. The run's `/java` and `/dependencies` endpoints serve source analysis and the dependency graph. [Project REST API](api.md) · [Repository import API](imports.md) · [Java source results](java-source.md) · [Dependency graph](dependencies.md)
+Project registration, listing and lookup are exposed under `/api/v1/projects`. Submit and read an asynchronous import through `/api/v1/projects/{projectId}/analyses`. Submissions return the new run's status URL. The run's `/java`, `/dependencies` and `/architecture` endpoints serve its analysis results. [Project REST API](api.md) · [Repository import API](imports.md) · [Java source results](java-source.md) · [Dependency graph](dependencies.md) · [Architecture model](architecture-analysis.md)
 
 Document request and response schemas, error codes and examples as each endpoint is implemented. Use DTOs at the API boundary. Bound list sizes and add graph filters and pagination when graph reads are introduced. A graph response should allow the client to identify a node and its relationship types without downloading the repository contents.
 

@@ -3,6 +3,7 @@ package io.github.ondrakodat.codevisualiser.project;
 import java.net.URI;
 import java.util.UUID;
 
+import io.github.ondrakodat.codevisualiser.architecture.ArchitectureAnalysis;
 import io.github.ondrakodat.codevisualiser.dependency.DependencyAnalysis;
 import io.github.ondrakodat.codevisualiser.project.ProjectService.ProjectDetails;
 import io.github.ondrakodat.codevisualiser.project.ProjectService.ProjectPage;
@@ -80,6 +81,11 @@ class ProjectController {
         return analyses.dependencies(projectId, analysisId);
     }
 
+    @GetMapping("/{projectId}/analyses/{analysisId}/architecture")
+    ArchitectureAnalysis getArchitecture(@PathVariable UUID projectId, @PathVariable UUID analysisId) {
+        return analyses.architecture(projectId, analysisId);
+    }
+
     @ExceptionHandler(RepositoryUrl.InvalidRepositoryUrlException.class)
     ProblemDetail invalidRepositoryUrl() {
         return problem(HttpStatus.BAD_REQUEST, "invalid_repository_url", "Provide a valid HTTPS repository URL.");
@@ -110,6 +116,12 @@ class ProjectController {
     ProblemDetail dependencyAnalysisUnavailable() {
         return problem(HttpStatus.NOT_FOUND, "dependency_analysis_unavailable",
                 "This analysis run has no stored dependency results.");
+    }
+
+    @ExceptionHandler(ProjectAnalysisService.ArchitectureUnavailableException.class)
+    ProblemDetail architectureUnavailable() {
+        return problem(HttpStatus.NOT_FOUND, "architecture_unavailable",
+                "This analysis run has no stored architecture results.");
     }
 
     @ExceptionHandler(RepositoryImportException.class)
