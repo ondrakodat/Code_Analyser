@@ -1,3 +1,5 @@
+import type { Architecture, Dependencies, JavaFile, SourceSummary } from './analysis-model'
+
 export interface Page<Item> {
   items: Item[]
   page: number
@@ -78,6 +80,12 @@ export const api = {
   start: (projectId: string) => request<AnalysisRun>(runsPath(projectId), { method: 'POST' }),
   run: (projectId: string, runId: string, signal?: AbortSignal) =>
     request<AnalysisRun>(runPath(projectId, runId), { signal }),
+  architecture: (projectId: string, runId: string, signal: AbortSignal) =>
+    request<Architecture>(`${runPath(projectId, runId)}/architecture`, { signal }),
+  dependencies: (projectId: string, runId: string, signal: AbortSignal) =>
+    request<Dependencies>(`${runPath(projectId, runId)}/dependencies`, { signal }),
+  java: (projectId: string, runId: string, page: number, signal: AbortSignal) =>
+    request<Page<JavaFile> & { summary: SourceSummary }>(`${runPath(projectId, runId)}/java?page=${page}&size=50`, { signal }),
 }
 
 export function errorMessage(error: unknown) {

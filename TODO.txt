@@ -635,14 +635,14 @@ Do not implement every module in one step.
 ### PHASE 6 – Visualization
 
 - [x] Create Vue frontend.
-- [ ] Integrate Cytoscape.js.
-- [ ] Visualize class relationships.
-- [ ] Visualize package dependencies.
-- [ ] Visualize module dependencies.
-- [ ] Add search.
-- [ ] Add filtering.
-- [ ] Add element inspection.
-- [ ] Optimize large graphs.
+- [x] Integrate Cytoscape.js.
+- [x] Visualize class relationships.
+- [x] Visualize package dependencies.
+- [x] Visualize module dependencies.
+- [x] Add search.
+- [x] Add filtering.
+- [x] Add element inspection.
+- [x] Optimize large graphs.
 
 ### PHASE 7 – Execution Flow
 

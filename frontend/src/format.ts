@@ -8,6 +8,15 @@ export function words(value: string) {
   return value.toLowerCase().replaceAll('_', ' ').replace(/^./, (letter) => letter.toUpperCase())
 }
 
+const languageNames: Record<string, string> = {
+  CSS: 'CSS', CPP: 'C++', CSHARP: 'C#', HTML: 'HTML',
+  JAVASCRIPT: 'JavaScript', SQL: 'SQL', TYPESCRIPT: 'TypeScript',
+}
+
+export function languageName(value: string) {
+  return languageNames[value] ?? words(value)
+}
+
 export function repositoryName(url: string) {
   return new URL(url).pathname.replace(/^\/+|\/+$/g, '').replace(/\.git$/, '')
 }

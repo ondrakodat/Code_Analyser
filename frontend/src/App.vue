@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { ref } from 'vue'
-import { count, date, repositoryName, words } from './format'
+import { defineAsyncComponent, ref } from 'vue'
+import { count, date, languageName, repositoryName, words } from './format'
 import { useWorkspace } from './workspace'
 
 const exampleUrl = 'https://github.com/spring-projects/spring-petclinic'
+const GraphExplorer = defineAsyncComponent(() => import('./GraphExplorer.vue'))
 const repositoryUrl = ref('')
 const repositoryInput = ref<HTMLInputElement | null>(null)
 const {
@@ -113,7 +114,7 @@ function useExample() {
             <div v-if="Object.keys(run.metadata.languages).length">
               <span class="section-label">Languages by file count</span>
               <strong>{{ Object.entries(run.metadata.languages).sort((a, b) => b[1] - a[1]).slice(0, 4)
-                .map(([language, files]) => `${words(language)} ${count(files)}`).join(' · ') }}</strong>
+                .map(([language, files]) => `${languageName(language)} ${count(files)}`).join(' · ') }}</strong>
             </div>
           </div>
           <section v-if="run?.status === 'FAILED'" class="empty-state canvas-grid">
@@ -126,6 +127,7 @@ function useExample() {
             <h2>{{ run ? 'Preparing snapshot' : loadingRuns ? 'Loading analysis history' : 'No snapshot selected' }}</h2>
             <p>{{ run ? 'The workspace updates as the import progresses.' : 'Run an analysis to inspect this repository.' }}</p>
           </section>
+          <GraphExplorer v-else :key="run.id" :project-id="project.id" :run-id="run.id" />
         </section>
       </template>
       <section v-else class="welcome empty-state canvas-grid">
