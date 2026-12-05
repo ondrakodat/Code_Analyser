@@ -1,16 +1,28 @@
-package io.github.ondrakodat.codevisualiser.architecture;
+package io.github.ondrakodat.codevisualiser.source;
 
 import java.util.LinkedHashSet;
 import java.util.Set;
 
-import io.github.ondrakodat.codevisualiser.source.JavaSourceFile;
-
-final class JavaNames {
+public final class JavaNames {
 
     private JavaNames() {
     }
 
-    static String resolve(String name, JavaSourceFile file, Set<String> observed) {
+    public static String resolveInType(String name, JavaSourceFile file, String qualifiedType, Set<String> observed) {
+        String scope = qualifiedType;
+        int packageLength = file.packageName().length();
+        while (scope.length() > packageLength) {
+            String nested = scope + "." + name;
+            if (observed.contains(nested)) {
+                return nested;
+            }
+            int dot = scope.lastIndexOf('.');
+            scope = dot < 0 ? "" : scope.substring(0, dot);
+        }
+        return resolve(name, file, observed);
+    }
+
+    public static String resolve(String name, JavaSourceFile file, Set<String> observed) {
         if (name.indexOf('.') >= 0 && observed.contains(name)) {
             return name;
         }

@@ -20,11 +20,13 @@ public record JavaSourceFile(String path, String packageName, List<ImportReferen
     }
 
     public record Callable(CallableKind kind, String name, List<String> parameterTypes, String returnType,
-                           Position position, List<String> annotations) {
+                           Position position, List<String> annotations, boolean staticMethod,
+                           boolean privateOrFinalMethod) {
     }
 
     public record CallSite(String name, int argumentCount, String receiverHint, Position position,
-                           Position enclosingCallable, boolean insideLambda) {
+                           Position enclosingCallable, boolean insideLambda, ReceiverKind receiverKind,
+                           String declaredReceiverType) {
     }
 
     public enum TypeKind { CLASS, INTERFACE, ENUM, RECORD, ANNOTATION }
@@ -32,4 +34,6 @@ public record JavaSourceFile(String path, String packageName, List<ImportReferen
     public enum FieldKind { FIELD, RECORD_COMPONENT, ENUM_CONSTANT }
 
     public enum CallableKind { METHOD, CONSTRUCTOR, COMPACT_CONSTRUCTOR, ANNOTATION_MEMBER }
+
+    public enum ReceiverKind { IMPLICIT, THIS, SUPER, FIELD, TYPE_OR_FIELD, PARAMETER, UNSUPPORTED }
 }

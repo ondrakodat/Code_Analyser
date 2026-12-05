@@ -12,6 +12,7 @@ import io.github.ondrakodat.codevisualiser.architecture.ArchitectureAnalysis.Com
 import io.github.ondrakodat.codevisualiser.architecture.ArchitectureAnalysis.Coverage;
 import io.github.ondrakodat.codevisualiser.architecture.ArchitectureAnalysis.RelationKind;
 import io.github.ondrakodat.codevisualiser.architecture.ArchitectureAnalysis.Relationship;
+import io.github.ondrakodat.codevisualiser.source.JavaNames;
 import io.github.ondrakodat.codevisualiser.source.JavaSourceAnalysis;
 import io.github.ondrakodat.codevisualiser.source.JavaSourceFile;
 import io.github.ondrakodat.codevisualiser.source.JavaSourceFile.JavaType;
@@ -59,7 +60,8 @@ public final class ArchitectureAnalyzer {
             for (Reference reference : references(owner.type())) {
                 var names = TYPE_NAME.matcher(reference.type());
                 while (names.find()) {
-                    String targetName = resolve(owner, names.group(), nameCounts.keySet());
+                    String targetName = JavaNames.resolveInType(names.group(), owner.file(),
+                            owner.type().qualifiedName(), nameCounts.keySet());
                     if (targetName != null && nameCounts.get(targetName) == 1) {
                         Component target = componentsByName.get(targetName);
                         if (target != null && !owner.component().id().equals(target.id())) {
@@ -88,20 +90,6 @@ public final class ArchitectureAnalyzer {
                 || retained.size() < discovered || declared.size() > MAX_RELATIONSHIPS || quality.truncated();
         return new ArchitectureAnalysis(new Coverage(source.summary(), discovered, truncated),
                 retained.stream().map(AnalyzedType::component).toList(), endpoints, relationships, quality.findings());
-    }
-
-    private static String resolve(AnalyzedType owner, String name, Set<String> observed) {
-        String scope = owner.type().qualifiedName();
-        int packageLength = owner.file().packageName().length();
-        while (scope.length() > packageLength) {
-            String nested = scope + "." + name;
-            if (observed.contains(nested)) {
-                return nested;
-            }
-            int dot = scope.lastIndexOf('.');
-            scope = dot < 0 ? "" : scope.substring(0, dot);
-        }
-        return JavaNames.resolve(name, owner.file(), observed);
     }
 
     private static List<Reference> references(JavaType type) {

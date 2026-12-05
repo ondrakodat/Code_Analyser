@@ -6,6 +6,8 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
+import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
@@ -30,6 +32,7 @@ import com.github.javaparser.ast.body.MethodDeclaration;
 import com.github.javaparser.ast.body.Parameter;
 import com.github.javaparser.ast.body.RecordDeclaration;
 import com.github.javaparser.ast.body.TypeDeclaration;
+import com.github.javaparser.ast.body.VariableDeclarator;
 import com.github.javaparser.ast.expr.Expression;
 import com.github.javaparser.ast.expr.FieldAccessExpr;
 import com.github.javaparser.ast.expr.LambdaExpr;
@@ -37,9 +40,11 @@ import com.github.javaparser.ast.expr.MethodCallExpr;
 import com.github.javaparser.ast.expr.NameExpr;
 import com.github.javaparser.ast.expr.SuperExpr;
 import com.github.javaparser.ast.expr.ThisExpr;
+import com.github.javaparser.ast.expr.TypePatternExpr;
 import com.github.javaparser.ast.nodeTypes.NodeWithAnnotations;
 import com.github.javaparser.ast.nodeTypes.NodeWithExtends;
 import com.github.javaparser.ast.nodeTypes.NodeWithImplements;
+import com.github.javaparser.ast.nodeTypes.NodeWithParameters;
 import com.github.javaparser.ast.type.ArrayType;
 import com.github.javaparser.ast.type.ClassOrInterfaceType;
 import com.github.javaparser.ast.type.PrimitiveType;
@@ -55,6 +60,7 @@ import io.github.ondrakodat.codevisualiser.source.JavaSourceFile.FieldKind;
 import io.github.ondrakodat.codevisualiser.source.JavaSourceFile.ImportReference;
 import io.github.ondrakodat.codevisualiser.source.JavaSourceFile.JavaType;
 import io.github.ondrakodat.codevisualiser.source.JavaSourceFile.Position;
+import io.github.ondrakodat.codevisualiser.source.JavaSourceFile.ReceiverKind;
 import io.github.ondrakodat.codevisualiser.source.JavaSourceFile.TypeKind;
 
 public final class JavaSourceAnalyzer {
@@ -108,12 +114,15 @@ public final class JavaSourceAnalyzer {
         }
         Set<Position> callables = types.stream().flatMap(type -> type.callables().stream())
                 .map(Callable::position).filter(Objects::nonNull).collect(Collectors.toSet());
-        List<CallSite> calls = unit.findAll(MethodCallExpr.class).stream().map(call -> callSite(call, callables)).toList();
+        var scopes = new IdentityHashMap<Node, ReceiverScope>();
+        List<CallSite> calls = unit.findAll(MethodCallExpr.class).stream()
+                .map(call -> callSite(call, callables, scopes)).toList();
         return new JavaSourceFile(path, packageName, imports, List.copyOf(types), calls);
     }
 
-    private static CallSite callSite(MethodCallExpr call, Set<Position> exportedCallables) {
-        Position caller = null;
+    private static CallSite callSite(MethodCallExpr call, Set<Position> exportedCallables,
+                                     IdentityHashMap<Node, ReceiverScope> scopes) {
+        Node caller = null;
         boolean insideLambda = false;
         for (Node node = call.getParentNode().orElse(null); node != null; node = node.getParentNode().orElse(null)) {
             if (node instanceof LambdaExpr) {
@@ -122,7 +131,7 @@ public final class JavaSourceAnalyzer {
                     || node instanceof CompactConstructorDeclaration || node instanceof AnnotationMemberDeclaration) {
                 Position candidate = position(node);
                 if (candidate != null && exportedCallables.contains(candidate)) {
-                    caller = candidate;
+                    caller = node;
                 }
                 break;
             } else if (node instanceof TypeDeclaration<?> || node instanceof InitializerDeclaration
@@ -130,9 +139,50 @@ public final class JavaSourceAnalyzer {
                 break;
             }
         }
+        Expression scope = call.getScope().orElse(null);
+        Receiver receiver = receiver(scope, caller, scopes);
         return new CallSite(symbol(call.getNameAsString()), call.getArguments().size(),
-                call.getScope().map(JavaSourceAnalyzer::receiverHint).orElse(null),
-                position(call.getName()), caller, insideLambda);
+                scope == null ? null : receiverHint(scope), position(call.getName()),
+                caller == null ? null : position(caller), insideLambda, receiver.kind(), receiver.type());
+    }
+
+    private static Receiver receiver(Expression scope, Node caller, IdentityHashMap<Node, ReceiverScope> scopes) {
+        return switch (scope) {
+            case null -> new Receiver(ReceiverKind.IMPLICIT, null);
+            case ThisExpr self when self.getTypeName().isEmpty() -> new Receiver(ReceiverKind.THIS, null);
+            case SuperExpr parent when parent.getTypeName().isEmpty() -> new Receiver(ReceiverKind.SUPER, null);
+            case FieldAccessExpr field when field.getScope() instanceof ThisExpr self && self.getTypeName().isEmpty() ->
+                    new Receiver(ReceiverKind.FIELD, null);
+            case NameExpr name when caller != null ->
+                    scopes.computeIfAbsent(caller, ReceiverScope::of).namedReceiver(name.getNameAsString());
+            default -> new Receiver(ReceiverKind.UNSUPPORTED, null);
+        };
+    }
+
+    private record Receiver(ReceiverKind kind, String type) {
+    }
+
+    private record ReceiverScope(List<Parameter> parameters, Set<String> shadowed) {
+        static ReceiverScope of(Node callable) {
+            List<Parameter> direct = callable instanceof NodeWithParameters<?> parameterized
+                    ? List.copyOf(parameterized.getParameters()) : List.of();
+            var shadowed = new HashSet<String>();
+            callable.findAll(VariableDeclarator.class).forEach(item -> shadowed.add(item.getNameAsString()));
+            callable.findAll(TypePatternExpr.class).forEach(item -> shadowed.add(item.getNameAsString()));
+            callable.findAll(Parameter.class).stream().filter(item -> item.getParentNode().orElse(null) != callable)
+                    .forEach(item -> shadowed.add(item.getNameAsString()));
+            return new ReceiverScope(direct, shadowed);
+        }
+
+        Receiver namedReceiver(String name) {
+            // Conservatively exclude locals even when their declaration is in another block.
+            if (shadowed.contains(name)) {
+                return new Receiver(ReceiverKind.UNSUPPORTED, null);
+            }
+            return parameters.stream().filter(parameter -> parameter.getNameAsString().equals(name)).findFirst()
+                    .map(parameter -> new Receiver(ReceiverKind.PARAMETER, parameterType(parameter)))
+                    .orElse(new Receiver(ReceiverKind.TYPE_OR_FIELD, null));
+        }
     }
 
     private static String receiverHint(Expression receiver) {
@@ -187,7 +237,8 @@ public final class JavaSourceAnalyzer {
     private static Callable callable(CallableKind kind, String name, List<Parameter> parameters, String returnType,
                                      BodyDeclaration<?> node) {
         return new Callable(kind, symbol(name), parameters.stream().map(JavaSourceAnalyzer::parameterType).toList(),
-                returnType, position(node), annotations(node));
+                returnType, position(node), annotations(node), node instanceof MethodDeclaration method && method.isStatic(),
+                node instanceof MethodDeclaration method && (method.isPrivate() || method.isFinal()));
     }
 
     private static String qualifiedName(TypeDeclaration<?> declaration, String packageName) {

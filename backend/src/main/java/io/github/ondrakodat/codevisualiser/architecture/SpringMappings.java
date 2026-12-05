@@ -1,5 +1,7 @@
 package io.github.ondrakodat.codevisualiser.architecture;
 
+import io.github.ondrakodat.codevisualiser.source.JavaNames;
+
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.HashMap;

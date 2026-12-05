@@ -19,6 +19,7 @@ Each item has a `path`, `packageName`, `imports`, `types` and `calls`. The defau
 - Imports include the declared name, static and wildcard flags, and source position.
 - Types include classes, interfaces, enums, records and annotations, along with directly declared inheritance and interface names. Fields, record components, enum constants, constructors and methods have their own results.
 - Call sites include the method name, argument count, position and a simple receiver hint when available. They reference an enclosing callable by position when that declaration was exported. Calls inside lambda bodies carry an `insideLambda` flag. Positions are one-based.
+- New results distinguish implicit calls, explicit `this` or `super`, fields, named receivers, typed parameters and unsupported expressions. Method declarations also indicate whether they are static, private or final. These facts help identify candidates for a call graph.
 
 The analyzer records lexical declarations and call sites. Type resolution, overload selection and runtime dispatch are outside this result. The stored metadata contains names and positions. Source text, comments, literal values and raw parser errors are excluded.
 

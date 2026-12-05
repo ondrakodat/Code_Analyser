@@ -8,6 +8,11 @@ import org.junit.jupiter.api.Test;
 import static io.github.ondrakodat.codevisualiser.source.JavaSourceAnalyzer.Status.INVALID_SOURCE;
 import static io.github.ondrakodat.codevisualiser.source.JavaSourceAnalyzer.Status.LIMIT_EXCEEDED;
 import static io.github.ondrakodat.codevisualiser.source.JavaSourceAnalyzer.Status.PARSED;
+import static io.github.ondrakodat.codevisualiser.source.JavaSourceFile.ReceiverKind.FIELD;
+import static io.github.ondrakodat.codevisualiser.source.JavaSourceFile.ReceiverKind.IMPLICIT;
+import static io.github.ondrakodat.codevisualiser.source.JavaSourceFile.ReceiverKind.PARAMETER;
+import static io.github.ondrakodat.codevisualiser.source.JavaSourceFile.ReceiverKind.TYPE_OR_FIELD;
+import static io.github.ondrakodat.codevisualiser.source.JavaSourceFile.ReceiverKind.UNSUPPORTED;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -144,6 +149,42 @@ class JavaSourceAnalyzerTest {
         assertFalse(file.calls().stream().anyMatch(call -> call.name().equals("save")));
         assertFalse(file.toString().contains("secret-value"));
         assertFalse(file.toString().contains("literal-value"));
+    }
+
+    @Test
+    void distinguishesReceiverFormsAndDoesNotMistakeShadowedNamesForFields() {
+        JavaSourceFile file = parsed("""
+                class Caller {
+                    Service field;
+                    private static void helper() {}
+                    void invoke(Service param, Object value) {
+                        helper();
+                        field.fromField();
+                        param.fromParameter();
+                        this.field.explicitField();
+                        new Service().computedReceiver();
+                        if (value instanceof Service field) field.shadowedField();
+                        class Nested { void invoke() { Caller.this.outerReceiver(); } }
+                    }
+                    void callback() {
+                        java.util.function.Consumer<Service> c = field -> field.lambdaParameter();
+                    }
+                }
+                """);
+        assertEquals(IMPLICIT, call(file, "helper").receiverKind());
+        assertEquals(UNSUPPORTED, call(file, "fromField").receiverKind());
+        assertEquals(PARAMETER, call(file, "fromParameter").receiverKind());
+        assertEquals("Service", call(file, "fromParameter").declaredReceiverType());
+        assertEquals(FIELD, call(file, "explicitField").receiverKind());
+        assertEquals(UNSUPPORTED, call(file, "computedReceiver").receiverKind());
+        assertEquals(UNSUPPORTED, call(file, "shadowedField").receiverKind());
+        assertEquals(UNSUPPORTED, call(file, "outerReceiver").receiverKind());
+        assertEquals(UNSUPPORTED, call(file, "lambdaParameter").receiverKind());
+        var helper = type(file, "Caller").callables().getFirst();
+        assertTrue(helper.staticMethod());
+        assertTrue(helper.privateOrFinalMethod());
+        assertEquals(TYPE_OR_FIELD, call(parsed("class Caller { void run() { Service.run(); } }"), "run")
+                .receiverKind());
     }
 
     @Test
