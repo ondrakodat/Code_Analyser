@@ -646,10 +646,10 @@ Do not implement every module in one step.
 
 ### PHASE 7 – Execution Flow
 
-- [ ] Build method call graph.
+- [x] Build method call graph.
 - [ ] Identify possible call chains.
 - [ ] Visualize Spring REST request flow.
-- [ ] Identify limitations of static analysis.
+- [x] Identify limitations of static analysis.
 - [ ] Add runtime-confirmed relationships where available.
 
 ### PHASE 8 – Infrastructure Analysis

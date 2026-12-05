@@ -4,6 +4,7 @@ import java.util.UUID;
 
 import io.github.ondrakodat.codevisualiser.architecture.ArchitectureAnalysis;
 import io.github.ondrakodat.codevisualiser.dependency.DependencyAnalysis;
+import io.github.ondrakodat.codevisualiser.execution.ExecutionFlow;
 import io.github.ondrakodat.codevisualiser.repository.ImportDestinationPolicy;
 import org.springframework.stereotype.Service;
 
@@ -16,15 +17,18 @@ class ProjectAnalysisService {
     private final JavaSourceStore javaSources;
     private final DependencyStore dependencies;
     private final ArchitectureStore architectures;
+    private final ExecutionFlowStore executionFlows;
 
     ProjectAnalysisService(ProjectService projects, AnalysisRunStore runs, ImportDestinationPolicy destinations,
-                           JavaSourceStore javaSources, DependencyStore dependencies, ArchitectureStore architectures) {
+                           JavaSourceStore javaSources, DependencyStore dependencies, ArchitectureStore architectures,
+                           ExecutionFlowStore executionFlows) {
         this.projects = projects;
         this.runs = runs;
         this.destinations = destinations;
         this.javaSources = javaSources;
         this.dependencies = dependencies;
         this.architectures = architectures;
+        this.executionFlows = executionFlows;
     }
 
     AnalysisRun requestImport(UUID projectId) {
@@ -59,6 +63,11 @@ class ProjectAnalysisService {
         return architectures.find(analysisId).orElseThrow(ArchitectureUnavailableException::new);
     }
 
+    ExecutionFlow execution(UUID projectId, UUID analysisId) {
+        get(projectId, analysisId);
+        return executionFlows.find(analysisId).orElseThrow(ExecutionFlowUnavailableException::new);
+    }
+
     static final class AnalysisNotFoundException extends RuntimeException {
     }
 
@@ -69,5 +78,8 @@ class ProjectAnalysisService {
     }
 
     static final class ArchitectureUnavailableException extends RuntimeException {
+    }
+
+    static final class ExecutionFlowUnavailableException extends RuntimeException {
     }
 }

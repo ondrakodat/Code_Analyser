@@ -21,6 +21,8 @@ Java analysis is stored per run. `java_source_analyses` records coverage counts 
 
 `architecture_analyses` stores one bounded JSONB model of components, endpoints, type relationships and findings per analysis ID. The transaction that publishes the run also publishes its architecture model.
 
+`execution_flows` stores a bounded JSONB model of method declarations, local calls, HTTP entry points and unresolved site examples per analysis ID. It is published atomically with the other results and the successful run state. [Execution flow model](execution-flow.md)
+
 | Table | Planned fields and constraints |
 | --- | --- |
 | `source_elements` | Run ID plus element key as the primary key, element kind, display name, qualified name and, where available, repository-relative path and source location. The key must distinguish overloaded methods and repeated names across modules. |

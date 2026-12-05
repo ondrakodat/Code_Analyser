@@ -5,6 +5,7 @@ import java.util.UUID;
 
 import io.github.ondrakodat.codevisualiser.architecture.ArchitectureAnalysis;
 import io.github.ondrakodat.codevisualiser.dependency.DependencyAnalysis;
+import io.github.ondrakodat.codevisualiser.execution.ExecutionFlow;
 import io.github.ondrakodat.codevisualiser.project.ProjectService.ProjectDetails;
 import io.github.ondrakodat.codevisualiser.project.ProjectService.ProjectPage;
 import io.github.ondrakodat.codevisualiser.repository.RepositoryImportException;
@@ -86,6 +87,11 @@ class ProjectController {
         return analyses.architecture(projectId, analysisId);
     }
 
+    @GetMapping("/{projectId}/analyses/{analysisId}/execution")
+    ExecutionFlow getExecution(@PathVariable UUID projectId, @PathVariable UUID analysisId) {
+        return analyses.execution(projectId, analysisId);
+    }
+
     @ExceptionHandler(RepositoryUrl.InvalidRepositoryUrlException.class)
     ProblemDetail invalidRepositoryUrl() {
         return problem(HttpStatus.BAD_REQUEST, "invalid_repository_url", "Provide a valid HTTPS repository URL.");
@@ -122,6 +128,12 @@ class ProjectController {
     ProblemDetail architectureUnavailable() {
         return problem(HttpStatus.NOT_FOUND, "architecture_unavailable",
                 "This analysis run has no stored architecture results.");
+    }
+
+    @ExceptionHandler(ProjectAnalysisService.ExecutionFlowUnavailableException.class)
+    ProblemDetail executionFlowUnavailable() {
+        return problem(HttpStatus.NOT_FOUND, "execution_flow_unavailable",
+                "This snapshot has no execution flow results. Run a new analysis to generate them.");
     }
 
     @ExceptionHandler(RepositoryImportException.class)

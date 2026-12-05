@@ -10,6 +10,7 @@ import java.util.Map;
 import java.util.regex.Pattern;
 
 import io.github.ondrakodat.codevisualiser.dependency.DependencySnapshotAnalyzer;
+import io.github.ondrakodat.codevisualiser.execution.ExecutionFlowAnalyzer;
 import io.github.ondrakodat.codevisualiser.repository.RepositoryMetadata.Language;
 import io.github.ondrakodat.codevisualiser.repository.RepositoryMetadata.ProjectFile;
 import io.github.ondrakodat.codevisualiser.repository.RepositoryMetadata.ProjectFileKind;
@@ -105,7 +106,9 @@ final class RepositoryScanner {
         budget.requireTime();
         var analyzedSource = javaSource.finish();
         budget.requireTime();
-        return new RepositorySnapshot(metadata, analyzedSource.source(), graph, analyzedSource.architecture());
+        var execution = ExecutionFlowAnalyzer.analyze(analyzedSource.source(), analyzedSource.architecture());
+        budget.requireTime();
+        return new RepositorySnapshot(metadata, analyzedSource.source(), graph, analyzedSource.architecture(), execution);
     }
 
     private static Language classify(String path, Map<Language, Integer> languages,

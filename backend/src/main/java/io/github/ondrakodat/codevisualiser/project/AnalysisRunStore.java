@@ -21,7 +21,7 @@ import tools.jackson.databind.json.JsonMapper;
 class AnalysisRunStore {
 
     static final int CAPACITY = 20;
-    private static final String ANALYZER_VERSION = "repository-import/4";
+    private static final String ANALYZER_VERSION = "repository-import/5";
     private static final long QUEUE_ADMISSION_LOCK = 1_731_824_027L;
     private static final JsonMapper JSON = JsonMapper.builder().build();
     private static final RowMapper<AnalysisRun> RUN = (row, index) -> {
@@ -37,13 +37,15 @@ class AnalysisRunStore {
     private final JavaSourceStore javaSources;
     private final DependencyStore dependencies;
     private final ArchitectureStore architectures;
+    private final ExecutionFlowStore executionFlows;
 
     AnalysisRunStore(JdbcClient jdbc, JavaSourceStore javaSources, DependencyStore dependencies,
-                     ArchitectureStore architectures) {
+                     ArchitectureStore architectures, ExecutionFlowStore executionFlows) {
         this.jdbc = jdbc;
         this.javaSources = javaSources;
         this.dependencies = dependencies;
         this.architectures = architectures;
+        this.executionFlows = executionFlows;
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
@@ -96,6 +98,7 @@ class AnalysisRunStore {
             javaSources.insert(id, snapshot.javaSource());
             dependencies.insert(id, snapshot.dependencies());
             architectures.insert(id, snapshot.architecture());
+            executionFlows.insert(id, snapshot.executionFlow());
         }
     }
 

@@ -31,7 +31,7 @@ Keep controllers thin and place orchestration and transaction boundaries in appl
 
 ## REST API
 
-Project registration, listing and lookup are exposed under `/api/v1/projects`. Submit and read an asynchronous import through `/api/v1/projects/{projectId}/analyses`. Submissions return the new run's status URL. The run's `/java`, `/dependencies` and `/architecture` endpoints serve its analysis results. [Project REST API](api.md) · [Repository import API](imports.md) · [Java source results](java-source.md) · [Dependency graph](dependencies.md) · [Architecture model](architecture-analysis.md)
+Project registration, listing and lookup are exposed under `/api/v1/projects`. Submit and read an asynchronous import through `/api/v1/projects/{projectId}/analyses`. Submissions return the new run's status URL. The run's `/java`, `/dependencies`, `/architecture` and `/execution` endpoints serve its analysis results. [Project REST API](api.md) · [Repository import API](imports.md) · [Java source results](java-source.md) · [Dependency graph](dependencies.md) · [Architecture model](architecture-analysis.md) · [Execution flow](execution-flow.md)
 
 Document request and response schemas, error codes and examples as each endpoint is implemented. Use DTOs at the API boundary. Bound list sizes and add graph filters and pagination when graph reads are introduced. A graph response should allow the client to identify a node and its relationship types without downloading the repository contents.
 

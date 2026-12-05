@@ -14,8 +14,10 @@ import java.util.UUID;
 import java.util.stream.Stream;
 
 import io.github.ondrakodat.codevisualiser.CodeVisualiserApplication;
+import io.github.ondrakodat.codevisualiser.architecture.ArchitectureAnalysis;
 import io.github.ondrakodat.codevisualiser.architecture.ArchitectureAnalyzer;
 import io.github.ondrakodat.codevisualiser.dependency.DependencyAnalysis;
+import io.github.ondrakodat.codevisualiser.execution.ExecutionFlowAnalyzer;
 import io.github.ondrakodat.codevisualiser.repository.RepositoryImporter;
 import io.github.ondrakodat.codevisualiser.repository.RepositoryMetadata;
 import io.github.ondrakodat.codevisualiser.repository.RepositorySnapshot;
@@ -78,7 +80,7 @@ class ProjectApiIT {
     @BeforeEach
     void clearProjects() {
         app.getBean(JdbcTemplate.class).execute("""
-                TRUNCATE TABLE architecture_analyses, dependency_analyses, java_source_files,
+                TRUNCATE TABLE execution_flows, architecture_analyses, dependency_analyses, java_source_files,
                     java_source_analyses, analysis_runs, projects
                 """);
     }
@@ -218,27 +220,36 @@ class ProjectApiIT {
         var duplicate = valid.javaSource().files().getFirst();
         var invalid = new RepositorySnapshot(valid.metadata(),
                 new JavaSourceAnalysis(new JavaSourceAnalysis.Summary(2, 2, 0, 0, true), List.of(duplicate, duplicate)),
-                valid.dependencies(), valid.architecture());
+                valid.dependencies(), valid.architecture(), valid.executionFlow());
         assertThrows(DataIntegrityViolationException.class, () -> runs.succeed(queued.id(), invalid));
         assertEquals(AnalysisRun.Status.RUNNING, runs.find(project.id(), queued.id()).orElseThrow().status());
         assertTrue(javaSources.find(queued.id(), 0, 1).isEmpty());
 
-        var noGraph = new RepositorySnapshot(valid.metadata(), valid.javaSource(), null, valid.architecture());
+        var noGraph = new RepositorySnapshot(valid.metadata(), valid.javaSource(), null, valid.architecture(),
+                valid.executionFlow());
         assertThrows(DataIntegrityViolationException.class, () -> runs.succeed(queued.id(), noGraph));
         assertEquals(AnalysisRun.Status.RUNNING, runs.find(project.id(), queued.id()).orElseThrow().status());
         assertTrue(javaSources.find(queued.id(), 0, 1).isEmpty());
 
-        var noArchitecture = new RepositorySnapshot(valid.metadata(), valid.javaSource(), valid.dependencies(), null);
+        var noArchitecture = new RepositorySnapshot(valid.metadata(), valid.javaSource(), valid.dependencies(), null,
+                valid.executionFlow());
         assertThrows(DataIntegrityViolationException.class, () -> runs.succeed(queued.id(), noArchitecture));
         assertEquals(AnalysisRun.Status.RUNNING, runs.find(project.id(), queued.id()).orElseThrow().status());
         assertTrue(javaSources.find(queued.id(), 0, 1).isEmpty());
         assertTrue(app.getBean(DependencyStore.class).find(queued.id()).isEmpty());
+
+        var noExecution = new RepositorySnapshot(valid.metadata(), valid.javaSource(), valid.dependencies(),
+                valid.architecture(), null);
+        assertThrows(DataIntegrityViolationException.class, () -> runs.succeed(queued.id(), noExecution));
+        assertEquals(AnalysisRun.Status.RUNNING, runs.find(project.id(), queued.id()).orElseThrow().status());
+        assertTrue(app.getBean(ArchitectureStore.class).find(queued.id()).isEmpty());
 
         runs.succeed(queued.id(), valid);
         assertEquals(AnalysisRun.Status.SUCCEEDED, runs.find(project.id(), queued.id()).orElseThrow().status());
         assertEquals(valid.javaSource().files(), javaSources.find(queued.id(), 0, 1).orElseThrow().items());
         assertEquals(valid.dependencies(), app.getBean(DependencyStore.class).find(queued.id()).orElseThrow());
         assertEquals(valid.architecture(), app.getBean(ArchitectureStore.class).find(queued.id()).orElseThrow());
+        assertEquals(valid.executionFlow(), app.getBean(ExecutionFlowStore.class).find(queued.id()).orElseThrow());
     }
 
     @Test
@@ -276,7 +287,7 @@ class ProjectApiIT {
         RepositorySnapshot first = snapshotFixture();
         var differentFile = new JavaSourceAnalyzer().analyze("src/A.java",
                 "package example; class A {}".getBytes(StandardCharsets.UTF_8)).file();
-        runs.succeed(runId, new RepositorySnapshot(first.metadata(),
+        runs.succeed(runId, snapshotWithFlow(first.metadata(),
                 new JavaSourceAnalysis(new JavaSourceAnalysis.Summary(3, 2, 0, 1, false),
                         List.of(first.javaSource().files().getFirst(), differentFile)), first.dependencies(),
                 first.architecture()));
@@ -340,7 +351,7 @@ class ProjectApiIT {
                 "fixture", "a", "1.0", DependencyAnalysis.VersionSource.DECLARED, "compile", null, false, "jar", null);
         var graph = new DependencyAnalysis(new DependencyAnalysis.Coverage(2, 2, 0, 0, false),
                 List.of(from, to), List.of(forward, backward), List.of(), List.of(List.of(from.id(), to.id())));
-        runs.succeed(runId, new RepositorySnapshot(snapshot.metadata(), snapshot.javaSource(), graph,
+        runs.succeed(runId, snapshotWithFlow(snapshot.metadata(), snapshot.javaSource(), graph,
                 snapshot.architecture()));
 
         HttpResponse<String> response = get(location + "/dependencies");
@@ -373,7 +384,7 @@ class ProjectApiIT {
         var source = new JavaSourceAnalysis(new JavaSourceAnalysis.Summary(1, 1, 0, 0, true), List.of(parsed.file()));
         var architecture = ArchitectureAnalyzer.analyze(source, parsed.springMappings().endpoints(), false);
         var fixture = snapshotFixture();
-        runs.succeed(runId, new RepositorySnapshot(fixture.metadata(), source, fixture.dependencies(), architecture));
+        runs.succeed(runId, snapshotWithFlow(fixture.metadata(), source, fixture.dependencies(), architecture));
 
         HttpResponse<String> response = get(location + "/architecture");
         assertEquals(200, response.statusCode());
@@ -382,6 +393,29 @@ class ProjectApiIT {
         assertEquals("/orders", result.path("endpoints").path(0).path("path").asString());
         assertEquals("FIELD_INJECTION", result.path("findings").path(0).path("code").asString());
         assertProblem(get(other + "/analyses/" + runId + "/architecture"), 404, "analysis_not_found");
+    }
+
+    @Test
+    void publishesExecutionOnlyForTheOwningRunAndHandlesLegacySnapshots() throws Exception {
+        String project = registerAt("https://github.com/user/execution");
+        String other = registerAt("https://github.com/user/other-execution");
+        String location = postTo(project + "/analyses").headers().firstValue("Location").orElseThrow();
+        UUID runId = UUID.fromString(location.substring(location.lastIndexOf('/') + 1));
+        assertProblem(get(location + "/execution"), 404, "execution_flow_unavailable");
+
+        var runs = app.getBean(AnalysisRunStore.class);
+        runs.claimNext().orElseThrow();
+        var fixture = snapshotFixture();
+        runs.succeed(runId, fixture);
+        var response = get(location + "/execution");
+        assertEquals(200, response.statusCode());
+        assertEquals(JSON.valueToTree(fixture.executionFlow()), JSON.readTree(response.body()));
+        assertProblem(get(other + "/analyses/" + runId + "/execution"), 404, "analysis_not_found");
+
+        app.getBean(JdbcTemplate.class).update("DELETE FROM execution_flows WHERE analysis_id = ?", runId);
+        assertProblem(get(location + "/execution"), 404, "execution_flow_unavailable");
+        assertEquals(200, get(location + "/java").statusCode());
+        assertEquals(200, get(location + "/architecture").statusCode());
     }
 
     @Test
@@ -421,6 +455,12 @@ class ProjectApiIT {
         assertTrue(layers.containsAll(List.of("CONTROLLER", "REPOSITORY", "ENTITY", "CONFIGURATION")));
         assertTrue(architecture.path("endpoints").values().stream().anyMatch(endpoint ->
                 endpoint.path("method").asString().equals("GET") && !endpoint.path("path").isNull()));
+        var executionResponse = get(location + "/execution");
+        assertEquals(200, executionResponse.statusCode());
+        JsonNode execution = JSON.readTree(executionResponse.body());
+        assertTrue(execution.path("coverage").path("linkedSites").asInt() > 0);
+        assertTrue(execution.path("entryPoints").values().stream().anyMatch(entry ->
+                entry.path("mapping").path("method").asString().equals("GET") && entry.path("handlerId").isString()));
     }
 
     private static String registerAt(String url) throws IOException, InterruptedException {
@@ -446,8 +486,14 @@ class ProjectApiIT {
                 List.of(source.file()));
         var dependencies = new DependencyAnalysis(new DependencyAnalysis.Coverage(0, 0, 0, 0, false),
                 List.of(), List.of(), List.of(), List.of());
-        return new RepositorySnapshot(metadata, javaSource, dependencies,
+        return snapshotWithFlow(metadata, javaSource, dependencies,
                 ArchitectureAnalyzer.analyze(javaSource, source.springMappings().endpoints(), false));
+    }
+
+    private static RepositorySnapshot snapshotWithFlow(RepositoryMetadata metadata, JavaSourceAnalysis source,
+                                                       DependencyAnalysis dependencies, ArchitectureAnalysis architecture) {
+        return new RepositorySnapshot(metadata, source, dependencies, architecture,
+                ExecutionFlowAnalyzer.analyze(source, architecture));
     }
 
     private static HttpRequest registration(String url) {
