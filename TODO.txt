@@ -634,7 +634,7 @@ Do not implement every module in one step.
 
 ### PHASE 6 – Visualization
 
-- [ ] Create Vue frontend.
+- [x] Create Vue frontend.
 - [ ] Integrate Cytoscape.js.
 - [ ] Visualize class relationships.
 - [ ] Visualize package dependencies.
